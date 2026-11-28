@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00527811050415039
+  n_files            : 2
+  n_lines            : 95
+  files_per_second   : 378.923479989159
+  lines_per_second   : 17998.865299485
+  report_file        : ../outputs/udev_rules.yaml
+'udev rules' :
+  nFiles: 2
+  blank: 18
+  comment: 34
+  code: 43
+SUM: 
+  blank: 18
+  comment: 34
+  code: 43
+  nFiles: 2
