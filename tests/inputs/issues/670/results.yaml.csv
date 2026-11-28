@@ -1,6 +1,0 @@
----
-# github.com/AlDanial/cloc v 2.13  T=0.02 s (132.3 files/s 1654.1 lines/s)
-files|language|blank|comment|code|"github.com/AlDanial/cloc v 2.13  T=0.02 s (132.3 files/s 1654.1 lines/s)"
-1|C++|0|2|6
-1|Python|4|11|2
-2|SUM|4|13|8
