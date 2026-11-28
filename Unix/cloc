@@ -853,6 +853,7 @@ my %Extension_Collision = (
     'Clojure/Cangjie'                               => [ 'cj'   ] ,
     'Unknown/BitBake'                               => [ 'conf' ] ,
     'Windows INF/TNSDL'                             => [ 'inf' ] ,
+    'Snakemake/udev rules'                          => [ 'rules' ] ,
 );
 my @Autogen_to_ignore = no_autogen_files($list_no_autogen);
 if ($opt_force_lang_def) {
@@ -5648,7 +5649,12 @@ sub print_language_info {                    # {{{1
     if (!$language or $language =~ /^(Windows INF|TNSDL)$/) {
         push @{$extensions{'Windows INF'}} , "inf";
         push @{$extensions{'TNSDL'}} , "inf";
-        delete $extensions{'Clojure/Cangjie'};
+        delete $extensions{'Windows INF/TNSDL'};
+    }
+    if (!$language or $language =~ /^(Snakemake|udev rules)$/) {
+        push @{$extensions{'Snakemake'}} , "rules";
+        push @{$extensions{'udev rules'}} , "rules";
+        delete $extensions{'Snakemake/udev rules'};
     }
     printf "%-26s %s\n", "Language", "Extension(s)";
     printf "%-26s %s\n", "-" x 20, "-" x 40;
@@ -7055,6 +7061,8 @@ sub classify_file {                          # {{{1
                 return really_is_BitBake($full_file, $rh_Err, $raa_errors);
             } elsif ($Language_by_Extension{$extension} eq 'Windows INF/TNSDL') {
                 return WinINF_or_TNSDL($full_file, $rh_Err, $raa_errors);
+            } elsif ($Language_by_Extension{$extension} eq 'Snakemake/udev rules') {
+                return Snakemake_or_udev_rules($full_file, $rh_Err, $raa_errors);
             } else {
                 return $Language_by_Extension{$extension};
             }
@@ -9768,7 +9776,7 @@ sub set_constants {                          # {{{1
             'slang'       => 'Slang'                 ,
             'slint'       => 'Slint'                 ,
             'st'          => 'Smalltalk'             ,
-            'rules'       => 'Snakemake'             ,
+            'rules'       => 'Snakemake/udev rules'  ,
             'smk'         => 'Snakemake'             ,
             'styl'        => 'Stylus'                ,
             'surql'       => 'SurrealQL'             ,
@@ -9838,6 +9846,7 @@ sub set_constants {                          # {{{1
             'um'          => 'Umka'                  ,
             'uss'         => 'USS'                   ,
             'uxml'        => 'UXML'                  ,
+            'udev rules'  => 'udev rules'            ,
             'ui'          => 'XML-Qt-GTK/Glade'      ,
             'glade'       => 'Glade'                 ,
             'vala'        => 'Vala'                  ,
@@ -11784,6 +11793,10 @@ sub set_constants {                          # {{{1
                                 [ 'rm_comments_in_strings', '"', '//', '' ],
                                 [ 'call_regexp_common'  , 'C++'    ],
                             ],
+    'udev rules'       => [
+                                [ 'remove_matches'      , '^\s*#'  ],
+                                [ 'remove_inline'       , '#.*$'   ],
+                            ],
     'Umka'               => [
                                 [ 'rm_comments_in_strings', '"', '/*', '*/' ],
                                 [ 'rm_comments_in_strings', '"', '//', '' ],
@@ -12613,6 +12626,7 @@ sub set_constants {                          # {{{1
     'TITAN Project File Information' =>   1.90,
     'TypeScript'                   =>   2.00,
     'Typst'                        =>   3.00,
+    'udev rules'                   =>   2.00,
     'Umka'                         =>   2.00,
     'Unity-Prefab'                 =>   2.50,
     'USS'                          =>   1.0,
@@ -13897,6 +13911,42 @@ sub WinINF_or_TNSDL {                        # {{{1
         return "Windows INF";
     } else {
         return "TNSDL";
+    }
+} # 1}}}
+sub Snakemake_or_udev_rules {                # {{{1
+    my ($file        , # in
+        $rh_Err      , # in   hash of error codes
+        $raa_errors  , # out
+       ) = @_;
+
+    print "-> Snakemake_or_udev_rules($file)\n" if $opt_v > 2;
+
+    my $lang = undef;
+    my $IN = open_file('<', $file, 1);
+    if (!defined $IN) {
+        push @{$raa_errors}, [$rh_Err->{'Unable to read'} , $file];
+        return $lang;
+    }
+
+    my $snakemake  = 0;
+    my $udev_rules = 0;
+    while (<$IN>) {
+        next if /^\s*#?$/;
+        if (/:\s*$/) {
+            $snakemake  += 1;
+        } elsif (/^(ENV|ATTRS)\{/) {
+            $udev_rules += 1;
+        } elsif (/^(SUBSYSTEM|GOTO|ACTION|LABEL)=/) {
+            $udev_rules += 1;
+        }
+    }
+    $IN->close;
+
+    print "<- Snakemake_or_udev_rules($file: Snakemake=$snakemake, udev rules=$udev_rules\n" if $opt_v > 2;
+    if ($snakemake > $udev_rules) {
+        return "Snakemake";
+    } else {
+        return "udev rules";
     }
 } # 1}}}
 sub really_is_BitBake {                      # {{{1

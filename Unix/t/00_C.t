@@ -1544,6 +1544,12 @@ my @Tests = (
                 },
 
                 {
+                    'name' => 'udev rules',
+                    'ref'  => '../tests/outputs/udev_rules.yaml',
+                    'args' => '../tests/inputs/60-pcmcia.rules ../tests/inputs/77-mm-simtech-port-types.rules',
+                },
+
+                {
                     'name' => 'Umka',
                     'ref'  => '../tests/outputs/fractal.um.yaml',
                     'args' => '../tests/inputs/fractal.um',
