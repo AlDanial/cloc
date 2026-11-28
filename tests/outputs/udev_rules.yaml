@@ -1,0 +1,12 @@
+---
+# github.com/AlDanial/cloc
+'udev rules' :
+  nFiles: 2
+  blank: 2
+  comment: 3
+  code: 5
+SUM:
+  blank: 2
+  comment: 3
+  code: 5
+  nFiles: 2

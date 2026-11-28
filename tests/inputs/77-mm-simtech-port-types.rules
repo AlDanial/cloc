@@ -1,0 +1,5 @@
+# Match a modem port.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1234", ENV{CLOC_TEST}="modem"
+
+# Finish processing this device.
+ACTION=="remove", GOTO="cloc_end"

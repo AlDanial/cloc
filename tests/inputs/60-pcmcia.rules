@@ -1,0 +1,5 @@
+# Match a removable card.
+SUBSYSTEM=="pcmcia", ACTION=="add", ENV{CLOC_TEST}="card"
+
+GOTO="cloc_end"
+LABEL="cloc_end"

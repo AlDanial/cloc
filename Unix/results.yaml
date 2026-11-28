@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00893115997314453
+  n_files            : 1
+  n_lines            : 140
+  files_per_second   : 111.967538707955
+  lines_per_second   : 15675.4554191137
+  report_file        : results.yaml
+'Zig' :
+  nFiles: 1
+  blank: 2
+  comment: 10
+  code: 128
+SUM: 
+  blank: 2
+  comment: 10
+  code: 128
+  nFiles: 1
