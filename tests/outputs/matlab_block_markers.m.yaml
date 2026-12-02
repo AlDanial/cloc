@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header :
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.0248429775238037
+  n_files            : 1
+  n_lines            : 16
+  files_per_second   : 40.2528239234542
+  lines_per_second   : 644.045182775267
+  report_file        : ../tests/outputs/matlab_block_markers.m.yaml
+'MATLAB' :
+  nFiles: 1
+  blank: 0
+  comment: 10
+  code: 6
+SUM:
+  blank: 0
+  comment: 10
+  code: 6
+  nFiles: 1
