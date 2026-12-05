@@ -887,6 +887,11 @@ my @Tests = (
                     'args' => '../tests/inputs/matlab_line_colors.m',
                 },
                 {
+                    'name' => 'MATLAB block comment boundaries',
+                    'ref'  => '../tests/outputs/matlab_block_markers.m.yaml',
+                    'args' => '../tests/inputs/matlab_block_markers.m',
+                },
+                {
                     'name' => 'Meson',
                     'ref'  => '../tests/outputs/meson.build.yaml',
                     'args' => '../tests/inputs/meson.build',

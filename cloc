@@ -8045,6 +8045,21 @@ sub remove_between {                         # {{{1
     print "<- remove_between\n" if $opt_v > 2;
     return split("\n", $all_lines);
 } # 1}}}
+sub remove_matlab_block_comments {           # {{{1
+    my ($ra_lines) = @_;
+    my @save_lines;
+    my $depth = 0;
+    foreach my $line (@{$ra_lines}) {
+        if ($line =~ /^\s*%\{\s*$/) {
+            ++$depth;
+        } elsif ($depth && $line =~ /^\s*%\}\s*$/) {
+            --$depth;
+        } elsif (!$depth) {
+            push @save_lines, $line;
+        }
+    }
+    return @save_lines;
+} # 1}}}
 sub remove_swift_strings {                   # {{{1
     # Removes all Swift string literals (regular, raw, multiline) from each line,
     # replacing their contents with empty strings. This prevents the subsequent
@@ -11062,7 +11077,7 @@ sub set_constants {                          # {{{1
                                 [ 'remove_inline'       , '#.*$'   ],
                             ],
     'MATLAB'             => [
-                                [ 'remove_between_general', '%{', '%}' ],
+                                [ 'remove_matlab_block_comments' ],
                                 [ 'remove_matches'      , '^\s*%'  ],
                                 [ 'remove_inline'       , '%.*$'   ],
                             ],
