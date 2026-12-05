@@ -3223,6 +3223,8 @@ sub count_filesets {                         # {{{1
                        "revision"             ,   # in
                        \@diff_LL, \@diff_LR   ,   # out
                        \@p_errors);                 # in/out
+            die "Diff timeout error; suppress time limit with --diff-timeout=0"
+                if @p_errors;
             #print Dumper("diff_LL", \@diff_LL, "diff_LR", \@diff_LR, );
             #print Dumper("diff_LR", \@diff_LR);
             foreach my $line_info (@diff_LR) {
