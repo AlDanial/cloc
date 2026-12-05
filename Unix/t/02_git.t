@@ -3,8 +3,11 @@ use warnings;
 use strict;
 use Test::More;
 use File::Copy "cp";
+use File::Spec;
+use File::Temp qw(tempdir);
 use Cwd;
 use Getopt::Std;
+use JSON::PP qw(decode_json);
 my %opt;
 getopts('u', \%opt);  # -u to run Unix/cloc instead of ../cloc
 my @Tests = (
@@ -147,6 +150,48 @@ if (!-d 'cloc_submodule_test') {
 
         is_deeply(\%ref, \%this, $t->{'name'} . " results match");
     }
+
+    subtest 'git diff across multiple archive batches (#1004)' => sub {
+        my $repo = tempdir(TMPDIR => 1, CLEANUP => 1);
+        local $ENV{GIT_CONFIG_NOSYSTEM} = 1;
+        local $ENV{GIT_CONFIG_GLOBAL} = File::Spec->devnull();
+        my @git = ('git', '-C', $repo, '-c', 'user.name=cloc test',
+                   '-c', 'user.email=cloc-test@example.invalid');
+        system(@git, 'init', '-q') == 0 or die "git init failed";
+
+        for my $commit ('before', 'after') {
+            for my $i (1..1005) {
+                my $filename = File::Spec->catfile($repo, sprintf('f%04d.py', $i));
+                open my $file, '>', $filename or die "Cannot write $filename: $!";
+                print {$file} "x = $i\n";
+                print {$file} "y = 2\n" if $commit eq 'after';
+                close $file or die "Cannot close $filename: $!";
+            }
+            if ($commit eq 'after') {
+                # Shift the batch boundary on the second side only.
+                my $filename = File::Spec->catfile($repo, 'f0000.py');
+                open my $file, '>', $filename or die "Cannot write $filename: $!";
+                print {$file} "other = 0\n";
+                close $file or die "Cannot close $filename: $!";
+            }
+            system(@git, 'add', '.') == 0 or die "git add failed";
+            system(@git, 'commit', '-q', '-m', $commit) == 0 or die "git commit failed";
+        }
+
+        chdir $repo or die "Cannot enter $repo: $!";
+        my $status = system($^X, $cloc, '--git', '--diff', '--by-file', '--json', '--quiet',
+                            '--out', 'counts.json', 'HEAD~1', 'HEAD');
+        chdir $work_dir or die "Cannot return to $work_dir: $!";
+        is($status, 0, 'cloc succeeds') or return;
+
+        open my $output, '<', File::Spec->catfile($repo, 'counts.json') or die "Cannot read counts: $!";
+        local $/;
+        my $counts = decode_json(<$output>);
+        is($counts->{SUM}{added}{code}, 1006, 'counts every added line');
+        is($counts->{SUM}{removed}{code}, 0, 'does not report false removals');
+        is($counts->{same}{'f1000.py'}{code}, 1, 'pairs a file on different sides of the boundary');
+        is($counts->{added}{'f1005.py'}{code}, 1, 'includes a file in both second batches');
+    };
 }
 done_testing();
 print "Finished testing $cloc\n";
