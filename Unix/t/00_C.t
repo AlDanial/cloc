@@ -235,6 +235,11 @@ my @Tests = (
                     'args' => '../tests/inputs/iclean.icl',
                 },
                 {
+                    'name' => 'CleverLang',
+                    'ref'  => '../tests/outputs/CleverLang.clvr.yaml',
+                    'args' => '../tests/inputs/CleverLang.clvr',
+                },
+                {
                     'name' => 'CLIPS',
                     'ref'  => '../tests/outputs/CLIPS.clp.yaml',
                     'args' => '../tests/inputs/CLIPS.clp',
