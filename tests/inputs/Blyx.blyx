@@ -1,0 +1,28 @@
+#!/usr/bin/env blyx
+//! Module doc comment for Blyx cloc test.
+/// Function doc comment.
+
+const SCALE: i64 = 2;
+
+/* Multi-line block comment
+   /* Nested block comment */
+   still inside outer block comment
+*/
+fn double(n: i64) -> i64 {
+    // Line comment
+    n * SCALE // trailing inline comment
+}
+
+fn main() {
+    let text = "literal with // and /* not a comment */";
+    let slash = '/';
+    let mut sum = 0;
+    for i in 1..=5 {
+        sum += double(i);
+    }
+    /* single-line block comment */
+    assert_eq!(sum, 30);
+    println!(text);
+    println!(slash);
+    println!(sum);
+}
