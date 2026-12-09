@@ -1,0 +1,49 @@
+// Test fixture for CleverLang (.clvr)
+// https://cleverlang.org
+/// Doc comment by convention
+// Block start inside line comment: /* does not open a block
+// Trailing backslash does not continue line comment \
+
+/* Single-line block comment */
+/**/
+/*/ Block comment starting with slash-star-slash */
+/** Doc block comment */
+/* Nested /* inner */ block comment */
+/* Multi-line
+   /* nested
+      block */
+   comment
+
+   with blank line inside
+*/
+
+@derive(Eq, Ord)
+data Point(val x: U64, val y: U64) // inline comment
+
+/* inline prefix */ fun add(a: U64, b: U64): U64 {
+  val sum = a +% b /* inline block */
+  sum /* multi-line block starting on code line
+     still inside comment
+  */
+}
+
+fun strings(n: U64): U64 {
+  val url = "https://cleverlang.org" // comment after string with //
+  val fake = "/* not a comment */"
+  val unclosed = "unclosed /* marker"
+  val esc1 = "escaped \" // still string"
+  val esc2 = "escaped \\" // comment after escaped backslash
+  val interp = "n = $n, twice ${n * 2u64}"
+  val raw = b"ab/*cd*/\x00\n"
+  val hex = x"0a0b_0c"
+  /* " quote inside comment */ /* // slashes inside comment */
+  /* multi-line ending on code line
+  */ val total = url.len + fake.len + unclosed.len + esc1.len + esc2.len + interp.len + raw.len + hex.len
+  total
+}
+
+fun average(a: U32, b: U32): U32 = a + (b - a) / 2
+
+law average_between(a: U32, b: U32):
+  a > b || (a <= average(a, b) && average(a, b) <= b)
+  proof by bv

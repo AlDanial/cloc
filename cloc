@@ -8060,6 +8060,75 @@ sub remove_matlab_block_comments {           # {{{1
     }
     return @save_lines;
 } # 1}}}
+sub remove_cleverlang_comments {             # {{{1
+    # Strip CleverLang // line comments and nestable /* ... */ block comments,
+    # preserving double-quoted string literals ("...", b"...", x"...", @attr("...")).
+    # Strings are single-line in CleverLang and // does not continue across lines.
+    my ($ra_lines, ) = @_;
+
+    print "-> remove_cleverlang_comments\n" if $opt_v > 2;
+
+    my @save_lines = ();
+    my $depth = 0;   # nesting depth of /* ... */ block comments
+    foreach my $line (@{$ra_lines}) {
+        if ($depth == 0 && $line !~ m{/[/*]}) {
+            # Fast path: no comment start marker on this line.
+            push @save_lines, $line if $line =~ /\S/;
+            next;
+        }
+        if ($depth > 0 && $line !~ m{/\*|\*/}) {
+            # Fast path: inside a block comment with no nested open/close marker.
+            next;
+        }
+
+        my $clean = '';
+        my $in_string = 0;
+        pos($line) = 0;
+        while (pos($line) < length($line)) {
+            if ($depth > 0) {
+                if ($line =~ m{\G/\*}gc) {
+                    ++$depth;
+                } elsif ($line =~ m{\G\*/}gc) {
+                    --$depth;
+                } elsif ($line =~ m{\G[^/*]+}gc) {
+                    # skip plain text inside block comment
+                } else {
+                    # single '/' or '*' not starting '/*' or '*/'
+                    $line =~ m{\G.}gcs;
+                }
+            } elsif ($in_string) {
+                if ($line =~ m{\G((?:\\.|[^\\"]+))}gcs) {
+                    $clean .= $1;
+                } elsif ($line =~ m{\G"}gc) {
+                    $clean .= '"';
+                    $in_string = 0;
+                } else {
+                    # trailing lone '\' at end of line
+                    $line =~ m{\G(.)}gcs and $clean .= $1;
+                }
+            } else {
+                if ($line =~ m{\G//}gc) {
+                    last; # rest of line is a line comment
+                } elsif ($line =~ m{\G/\*}gc) {
+                    ++$depth;
+                } elsif ($line =~ m{\G"}gc) {
+                    $clean .= '"';
+                    $in_string = 1;
+                } elsif ($line =~ m{\G([^/"]+)}gc) {
+                    $clean .= $1;
+                } else {
+                    # single '/' not followed by '/' or '*'
+                    $line =~ m{\G(.)}gcs and $clean .= $1;
+                }
+            }
+        }
+
+        push @save_lines, $clean if $clean =~ /\S/;
+    }
+
+    print "<- remove_cleverlang_comments\n" if $opt_v > 2;
+    return @save_lines;
+} # 1}}}
 sub remove_swift_strings {                   # {{{1
     # Removes all Swift string literals (regular, raw, multiline) from each line,
     # replacing their contents with empty strings. This prevents the subsequent
@@ -9142,6 +9211,7 @@ sub set_constants {                          # {{{1
             'cljc'        => 'ClojureC'              ,
             'clp'         => 'CLIPS'                 ,
             'cls'         => 'Visual Basic/TeX/Apex Class' ,
+            'clvr'        => 'CleverLang'            ,
             'cmake.in'    => 'CMake'                 ,
             'CMakeLists.txt' => 'CMake'              ,
             'cmake'       => 'CMake'                 ,
@@ -10359,6 +10429,9 @@ sub set_constants {                          # {{{1
                                 [ 'rm_comments_in_strings', '"', '/*', '*/' ],
                                 [ 'rm_comments_in_strings', '"', '//', '' ],
                                 [ 'call_regexp_common'  , 'C++'    ],
+                            ],
+    'CleverLang'         => [
+                                [ 'remove_cleverlang_comments'     ],
                             ],
     'Clojure'            => [
                                 [ 'remove_matches'      , '^\s*;'  ],
@@ -12328,6 +12401,7 @@ sub set_constants {                          # {{{1
     'ColdFusion CFScript'          =>   4.00,
     'Chapel'                       =>   2.96,
     'Clean'                        =>   2.50,
+    'CleverLang'                   =>   2.00,
     'CLIPS'                        =>   1.25,
     'Clojure'                      =>   1.25,
     'ClojureScript'                =>   1.25,

@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00859498977661133
+  n_files            : 1
+  n_lines            : 49
+  files_per_second   : 116.346851595007
+  lines_per_second   : 5700.99572815534
+  report_file        : tests/outputs/CleverLang.clvr.yaml
+'CleverLang' :
+  nFiles: 1
+  blank: 7
+  comment: 20
+  code: 22
+SUM: 
+  blank: 7
+  comment: 20
+  code: 22
+  nFiles: 1
