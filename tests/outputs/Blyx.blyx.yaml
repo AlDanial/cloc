@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.0464479923248291
+  n_files            : 1
+  n_lines            : 28
+  files_per_second   : 21.5294558483089
+  lines_per_second   : 602.82476375265
+  report_file        : tests/outputs/Blyx.blyx.yaml
+'Blyx' :
+  nFiles: 1
+  blank: 3
+  comment: 9
+  code: 16
+SUM: 
+  blank: 3
+  comment: 9
+  code: 16
+  nFiles: 1

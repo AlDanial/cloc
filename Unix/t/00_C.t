@@ -160,6 +160,11 @@ my @Tests = (
                     'args' => '../tests/inputs/window.blp',
                 },
                 {
+                    'name' => 'Blyx',
+                    'ref'  => '../tests/outputs/Blyx.blyx.yaml',
+                    'args' => '../tests/inputs/Blyx.blyx',
+                },
+                {
                     'name' => 'Brainfuck',
                     'ref'  => '../tests/outputs/hello.bf.yaml',
                     'args' => '../tests/inputs/hello.bf',
