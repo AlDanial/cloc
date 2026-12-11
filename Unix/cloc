@@ -832,7 +832,7 @@ my %Extension_Collision = (
     'ADSO/IDSM'                                     => [ 'adso' ] ,
     'C#/Smalltalk'                                  => [ 'cs'   ] ,
     'D/dtrace'                                      => [ 'd'    ] ,
-    'F#/Forth'                                      => [ 'fs'   ] ,
+    'F#/Forth/GLSL Fragment Shader'                 => [ 'fs'   ] ,
     'Fortran 77/Forth'                              => [ 'f', 'for' ] ,
     'IDL/Qt Project/Prolog/ProGuard'                => [ 'pro'  ] ,
     'Lisp/Julia'                                    => [ 'jl'   ] ,
@@ -5596,7 +5596,7 @@ sub print_language_info {                    # {{{1
         push @{$extensions{'Forth'}}     , "f";
         push @{$extensions{'Forth'}}     , "for";
         delete $extensions{'Fortran 77/Forth'};
-        delete $extensions{'F#/Forth'};
+        delete $extensions{'F#/Forth/GLSL Fragment Shader'};
     }
     if (!$language or $language =~ /^Fortran 77$/) {
         push @{$extensions{'Fortran 77'}}, "f";
@@ -5606,7 +5606,7 @@ sub print_language_info {                    # {{{1
     }
     if (!$language or $language =~ /^F#$/) {
         push @{$extensions{'F#'}}        , "fs";
-        delete $extensions{'F#/Forth'};
+        delete $extensions{'F#/Forth/GLSL Fragment Shader'};
     }
     if (!$language or $language =~ /^(Verilog-SystemVerilog|Coq)$/) {
         push @{$extensions{'Coq'}}                   , "v";
@@ -6987,8 +6987,8 @@ sub classify_file {                          # {{{1
                 }
             } elsif ($Language_by_Extension{$extension} eq 'Fortran 77/Forth') {
                 return Forth_or_Fortran($full_file, $rh_Err, $raa_errors);
-            } elsif ($Language_by_Extension{$extension} eq 'F#/Forth') {
-                return Forth_or_Fsharp( $full_file, $rh_Err, $raa_errors);
+            } elsif ($Language_by_Extension{$extension} eq 'F#/Forth/GLSL Fragment Shader') {
+                return Forth_or_Fsharp_or_GLSL_fs( $full_file, $rh_Err, $raa_errors);
             } elsif ($Language_by_Extension{$extension} eq 'Verilog-SystemVerilog/Coq') {
                 return Verilog_or_Coq( $full_file, $rh_Err, $raa_errors);
             } elsif ($Language_by_Extension{$extension} eq 'Smarty') {
@@ -9369,7 +9369,7 @@ sub set_constants {                          # {{{1
             'F03'         => 'Fortran 2003'          ,
             'fmt'         => 'Oracle Forms'          ,
             'focexec'     => 'Focus'                 ,
-            'fs'          => 'F#/Forth'              ,
+            'fs'          => 'F#/Forth/GLSL Fragment Shader',
             'fsi'         => 'F#'                    ,
             'fsx'         => 'F# Script'             ,
             'fut'         => 'Futhark'               ,
@@ -10760,7 +10760,7 @@ sub set_constants {                          # {{{1
                                 [ 'remove_inline'       , '\!.*$'  ],
                             ],
     'Fortran 77/Forth'   => [ [ 'die' ,          ], ], # never called
-    'F#/Forth'           => [ [ 'die' ,          ], ], # never called
+    'F#/Forth/GLSL Fragment Shader' => [ [ 'die' ,          ], ], # never called
     'Fortran 90'         => [
                                 [ 'remove_f77_comments' ,          ],
                                 [ 'remove_f90_comments' ,          ],
@@ -10839,6 +10839,11 @@ sub set_constants {                          # {{{1
                                 [ 'call_regexp_common'  , 'C++'    ],
                             ],
     'GLSL'               => [
+                                [ 'rm_comments_in_strings', '"', '/*', '*/' ],
+                                [ 'rm_comments_in_strings', '"', '//', '' ],
+                                [ 'call_regexp_common'  , 'C++'    ],
+                            ],
+    'GLSL Fragment Shader' => [
                                 [ 'rm_comments_in_strings', '"', '/*', '*/' ],
                                 [ 'rm_comments_in_strings', '"', '//', '' ],
                                 [ 'call_regexp_common'  , 'C++'    ],
@@ -12515,6 +12520,7 @@ sub set_constants {                          # {{{1
     'Glade'                        =>   2.00,
     'Gleam'                        =>   2.50,
     'GLSL'                         =>   2.00,
+    'GLSL Fragment Shader'         =>   2.00,
     'Glimmer JavaScript'           =>   3.50,
     'Glimmer TypeScript'           =>   3.50,
     'gml'                          =>   1.74,
@@ -12833,7 +12839,7 @@ sub set_constants {                          # {{{1
     # aggregates; value is meaningless
     'C#/Smalltalk'                    => 1.00,
     'D/dtrace'                        => 1.00,
-    'F#/Forth'                        => 1.00,
+    'F#/Forth/GLSL Fragment Shader'   => 1.00,
     'Fortran 77/Forth'                => 1.00,
     'Lisp/Julia'                      => 1.00,
     'Lisp/OpenCL'                     => 1.00,
@@ -13633,13 +13639,13 @@ sub Forth_or_Fortran {                       # {{{1
     print "<- Forth_or_Fortran\n" if $opt_v > 2;
     return $lang;
 } # 1}}}
-sub Forth_or_Fsharp {                        # {{{1
+sub Forth_or_Fsharp_or_GLSL_fs {             # {{{1
     my ($file        , # in
         $rh_Err      , # in   hash of error codes
         $raa_errors  , # out
        ) = @_;
 
-    print "-> Forth_or_Fsharp\n" if $opt_v > 2;
+    print "-> Forth_or_Fsharp_or_GLSL_fs\n" if $opt_v > 2;
 
     my $lang = undef;
     my $IN = open_file('<', $file, 1);
@@ -13649,18 +13655,25 @@ sub Forth_or_Fsharp {                        # {{{1
     }
     my $forth_points = 0;
     my $fsharp_points = 0;
+    my $glsl_points = 0;
     while (<$IN>) {
-        ++$forth_points if  /^:\s/;
-        ++$fsharp_points if  /^\s*(#light|import|let|module|namespace|open|type)/;
+        if (/^:\s/) {
+            ++$forth_points
+        } elsif (/^\s*(#light|import|let|module|namespace|open|type)/) {
+            ++$fsharp_points 
+        } elsif (/^\s*(in|out|uniform|float|int|void|[{}]|int|vec[23])\b/) {
+            ++$glsl_points;
+        }
     }
     $IN->close;
-    if ($forth_points > $fsharp_points) {
-        $lang = "Forth";
-    } else {
-        $lang = "F#";
-    }
 
-    print "<- Forth_or_Fsharp\n" if $opt_v > 2;
+    my %points = ( 'F#'                   => $fsharp_points,
+                   'Forth'                => $forth_points ,
+                   'GLSL Fragment Shader' => $glsl_points  ,);
+
+    $lang = (sort { $points{$b} <=> $points{$a} or $a cmp $b } keys %points)[0];
+
+    print "<- Forth_or_Fsharp_or_GLSL_fs F#=$fsharp_points Forth=$forth_points GLSL=$glsl_points\n" if $opt_v > 2;
     return $lang;
 } # 1}}}
 sub Verilog_or_Coq {                         # {{{1

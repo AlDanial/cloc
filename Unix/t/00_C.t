@@ -545,6 +545,11 @@ my @Tests = (
                     'args' => '../tests/inputs/blur.glsl',
                 },
                 {
+                    'name' => 'GLSL Fragment Shader',
+                    'ref'  => '../tests/outputs/scanlines.fs.yaml',
+                    'args' => '../tests/inputs/scanlines.fs',
+                },
+                {
                     'name' => 'Go',
                     'ref'  => '../tests/outputs/hello_app.go-1.yaml',
                     'args' => '../tests/inputs/hello_app*.go',

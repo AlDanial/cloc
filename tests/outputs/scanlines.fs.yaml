@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00524592399597168
+  n_files            : 1
+  n_lines            : 50
+  files_per_second   : 190.62418761078
+  lines_per_second   : 9531.20938053902
+  report_file        : ../outputs/scanlines.fs.yaml
+'GLSL Fragment Shader' :
+  nFiles: 1
+  blank: 12
+  comment: 20
+  code: 18
+SUM: 
+  blank: 12
+  comment: 20
+  code: 18
+  nFiles: 1
