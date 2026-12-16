@@ -1151,6 +1151,16 @@ foreach my $t (@Tests) {
 }
 
 {
+    my $csv = `$cloc --quiet --csv --by-percent=cm --total ../tests/inputs/hi.py`;
+    like($csv, qr/^1,Python,30\.77,84\.62,15\.38,17$/m,
+         "--csv --by-percent=cm: total follows the code percentage");
+
+    my $md = `$cloc --quiet --md --by-percent=t --total ../tests/inputs/hi.py`;
+    like($md, qr/^Python\|1\|100\.00\|100\.00\|100\.00\|17$/m,
+         "--md --by-percent=t: total follows the code percentage");
+}
+
+{
     chdir("../tests/inputs/dd");
     my $f1 = "$work_dir/total_r1.txt";
     my $f2 = "$work_dir/total_r2.txt";
