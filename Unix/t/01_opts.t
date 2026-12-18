@@ -1168,6 +1168,29 @@ foreach my $t (@Tests) {
          "--sum-reports can combine reports made with --total");
 }
 
+# A --diff report names a file with a quote in it the way a count report
+# does, so the JSON and YAML stay valid: 0x2b for a double quote in
+# JSON, 0x27 for a single quote in YAML.
+SKIP: {
+    skip "needs POSIX file names", 2 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $side ('a', 'b') {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        foreach my $name ('say "hi".c', "it's.c") {
+            open my $fh, '>', "$dir/$side/$name" or die "Cannot write $name: $!";
+            print {$fh} "int $side;\n";   # differ, so not duplicates
+            print {$fh} "int c;\n" if $side eq 'b' and $name =~ /say/;
+            close $fh;
+        }
+    }
+    my $json = cloc_output('--diff', '--by-file', '--json', "$dir/a", "$dir/b");
+    like($json, qr/"[^"\n]*say 0x2bhi0x2b\.c" : \{/,
+         "--diff --json: a double quote in a file name becomes 0x2b");
+    my $yaml = cloc_output('--diff', '--by-file', '--yaml', "$dir/a", "$dir/b");
+    like($yaml, qr/'[^'\n]*it0x27s\.c' :/,
+         "--diff --yaml: a single quote in a file name becomes 0x27");
+}
+
 # --use-sloccount must not give a shell a file name to parse.  Stand-ins
 # for the SLOCCount programs are enough to reach that code.
 SKIP: {
