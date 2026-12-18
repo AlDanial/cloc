@@ -7,7 +7,6 @@ use File::Spec;
 use File::Temp qw(tempdir);
 use Cwd;
 use Getopt::Std;
-use JSON::PP qw(decode_json);
 my %opt;
 getopts('u', \%opt);  # -u to run Unix/cloc instead of ../cloc
 my @Tests = (
@@ -116,7 +115,9 @@ my @Tests = (
             );
 
 my $Verbose = 0;
-my $cloc;
+my $work_dir = getcwd;
+my $cloc     = "$work_dir/../cloc";                 # all-purpose version
+   $cloc     = "$work_dir/cloc" if defined $opt{u}; # Unix-tuned version
 
 if (!-d 'cloc_submodule_test') {
     print "-" x 79, "\n";
@@ -127,9 +128,6 @@ if (!-d 'cloc_submodule_test') {
     print "-" x 79, "\n";
 } else {
     my $results  = 'results.yaml';
-    my $work_dir = getcwd;
-       $cloc     = "$work_dir/../cloc";                 # all-purpose version
-       $cloc     = "$work_dir/cloc" if defined $opt{u}; # Unix-tuned version
 
     my $Run = "$cloc --quiet --yaml --out $results ";
     foreach my $t (@Tests) {
@@ -150,51 +148,70 @@ if (!-d 'cloc_submodule_test') {
 
         is_deeply(\%ref, \%this, $t->{'name'} . " results match");
     }
-
-    subtest 'git diff across multiple archive batches (#1004)' => sub {
-        my $repo = tempdir(TMPDIR => 1, CLEANUP => 1);
-        local $ENV{GIT_CONFIG_NOSYSTEM} = 1;
-        local $ENV{GIT_CONFIG_GLOBAL} = File::Spec->devnull();
-        my @git = ('git', '-C', $repo, '-c', 'user.name=cloc test',
-                   '-c', 'user.email=cloc-test@example.invalid');
-        system(@git, 'init', '-q') == 0 or die "git init failed";
-
-        for my $commit ('before', 'after') {
-            for my $i (1..1005) {
-                my $filename = File::Spec->catfile($repo, sprintf('f%04d.py', $i));
-                open my $file, '>', $filename or die "Cannot write $filename: $!";
-                print {$file} "x = $i\n";
-                print {$file} "y = 2\n" if $commit eq 'after';
-                close $file or die "Cannot close $filename: $!";
-            }
-            if ($commit eq 'after') {
-                # Shift the batch boundary on the second side only.
-                my $filename = File::Spec->catfile($repo, 'f0000.py');
-                open my $file, '>', $filename or die "Cannot write $filename: $!";
-                print {$file} "other = 0\n";
-                close $file or die "Cannot close $filename: $!";
-            }
-            system(@git, 'add', '.') == 0 or die "git add failed";
-            system(@git, 'commit', '-q', '-m', $commit) == 0 or die "git commit failed";
-        }
-
-        chdir $repo or die "Cannot enter $repo: $!";
-        my $status = system($^X, $cloc, '--git', '--diff', '--by-file', '--json', '--quiet',
-                            '--out', 'counts.json', 'HEAD~1', 'HEAD');
-        chdir $work_dir or die "Cannot return to $work_dir: $!";
-        is($status, 0, 'cloc succeeds') or return;
-
-        open my $output, '<', File::Spec->catfile($repo, 'counts.json') or die "Cannot read counts: $!";
-        local $/;
-        my $counts = decode_json(<$output>);
-        is($counts->{SUM}{added}{code}, 1006, 'counts every added line');
-        is($counts->{SUM}{removed}{code}, 0, 'does not report false removals');
-        is($counts->{same}{'f1000.py'}{code}, 1, 'pairs a file on different sides of the boundary');
-        is($counts->{added}{'f1005.py'}{code}, 1, 'includes a file in both second batches');
-    };
 }
+
+# The tests below make their own repositories, so they do not need
+# cloc_submodule_test.  Keep the user's git configuration out of them.
+$ENV{GIT_CONFIG_NOSYSTEM} = 1;
+$ENV{GIT_CONFIG_GLOBAL}   = File::Spec->devnull();
+
+subtest 'git diff of more than 1,000 changed files (#1004)' => sub {
+    my ($repo, @git) = new_repo();
+    write_files($repo, map { (sprintf('f%04d.py', $_) => "x = $_\n") } 1..1005);
+    commit_all(@git);
+    write_files($repo, map { (sprintf('f%04d.py', $_) => "x = $_\ny = 2\n") } 1..1005);
+    # A file on the second side only, so the sides differ in size.
+    write_files($repo, 'f0000.py' => "other = 0\n");
+    commit_all(@git);
+
+    my ($status, %counts) = run_cloc_diff($repo);
+    is($status, 0, 'cloc succeeds') or return;
+    # load_yaml() keeps the last section of each name: the SUM block.
+    is($counts{added}{code}     , 1006, 'counts every added line');
+    is($counts{removed}{code}   ,    0, 'reports no removed lines');
+    is($counts{modified}{nFiles}, 1005, 'pairs every file on both sides');
+    is($counts{added}{nFiles}   ,    1, 'counts the new file as added');
+};
+
 done_testing();
 print "Finished testing $cloc\n";
+
+sub new_repo { # {{{1
+    # Make an empty git repository in a temporary directory.  Return
+    # its path and the git command to use in it.
+    my $repo = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my @git  = ('git', '-C', $repo, '-c', 'user.name=cloc test',
+                '-c', 'user.email=cloc-test@example.invalid');
+    system(@git, '-c', 'init.defaultBranch=main', 'init', '-q') == 0
+        or die "git init failed";
+    return ($repo, @git);
+} # 1}}}
+sub write_files { # {{{1
+    # write_files($dir, name1 => contents1, name2 => contents2, ...)
+    my ($dir, %contents) = @_;
+    foreach my $name (keys %contents) {
+        my $path = File::Spec->catfile($dir, $name);
+        open my $fh, '>', $path or die "Cannot write $path: $!";
+        print {$fh} $contents{$name};
+        close $fh or die "Cannot close $path: $!";
+    }
+} # 1}}}
+sub commit_all { # {{{1
+    my (@git) = @_;
+    system(@git, 'add', '-A') == 0 or die "git add failed";
+    system(@git, 'commit', '-q', '-m', 'commit') == 0 or die "git commit failed";
+} # 1}}}
+sub run_cloc_diff { # {{{1
+    # Run 'cloc --git --diff HEAD~1 HEAD' in $repo.  Return its exit
+    # status and its YAML output as parsed by load_yaml().
+    my ($repo) = @_;
+    my $out = File::Spec->catfile(tempdir(TMPDIR => 1, CLEANUP => 1), 'results.yaml');
+    chdir $repo or die "Cannot enter $repo: $!";
+    my $status = system($^X, $cloc, '--git', '--diff', '--yaml', '--quiet',
+                        '--out', $out, 'HEAD~1', 'HEAD');
+    chdir $work_dir or die "Cannot return to $work_dir: $!";
+    return ($status, -r $out ? load_yaml($out) : ());
+} # 1}}}
 
 sub load_yaml { # {{{1
     my ($file, ) = @_;
