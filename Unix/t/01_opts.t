@@ -1158,6 +1158,24 @@ foreach my $t (@Tests) {
     my $md = `$cloc --quiet --md --by-percent=t --total ../tests/inputs/hi.py`;
     like($md, qr/^Python\|1\|100\.00\|100\.00\|100\.00\|17$/m,
          "--md --by-percent=t: total follows the code percentage");
+
+    my $csv_no_total = `$cloc --quiet --csv --by-percent=cm ../tests/inputs/hi.py`;
+    like($csv_no_total, qr/^1,Python,30\.77,84\.62,15\.38$/m,
+         "--csv --by-percent=cm: no empty field after code");
+
+    my $md_no_total = `$cloc --quiet --md --by-percent=t ../tests/inputs/hi.py`;
+    like($md_no_total, qr/^Python\|1\|100\.00\|100\.00\|100\.00$/m,
+         "--md --by-percent=t: no separator after code");
+
+    my $by_file = `$cloc --quiet --csv --by-file --by-percent=cm ../tests/inputs/hi.py`;
+    like($by_file, qr/^Python,.*hi\.py,30\.77,84\.62,15\.38$/m,
+         "--csv --by-file --by-percent=cm: no empty field after code");
+
+    my $both = `$cloc --quiet --csv --by-percent=cm --total ../tests/inputs/hi.py ../tests/inputs/hi.mojo`;
+    like($both, qr/^files,language,blank,comment,code,total,/m,
+         "--csv --by-percent=cm: total header follows code");
+    like($both, qr/^2,SUM,29\.63,81\.48,18\.52,35$/m,
+         "--csv --by-percent=cm: SUM total follows code");
 }
 
 {
