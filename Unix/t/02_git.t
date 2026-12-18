@@ -4,7 +4,7 @@ use strict;
 use Test::More;
 use File::Copy "cp";
 use File::Spec;
-use File::Temp qw(tempdir);
+use File::Temp qw(tempdir tempfile);
 use Cwd;
 use Getopt::Std;
 my %opt;
@@ -173,6 +173,80 @@ subtest 'git diff of more than 1,000 changed files (#1004)' => sub {
     is($counts{added}{nFiles}   ,    1, 'counts the new file as added');
 };
 
+subtest 'a file name in a git diff is not run as a command' => sub {
+    plan skip_all => 'needs POSIX file names' if $^O eq 'MSWin32';
+    my ($repo, @git) = new_repo();
+    write_files($repo, 'base.c' => "int a;\n");
+    commit_all(@git);
+    my $marker = 'cloc_ran_a_file_name';
+    write_files($repo, "q'\$(touch $marker).c" => "int b;\n");
+    commit_all(@git);
+
+    run_cloc_diff($repo);
+    ok(!-e File::Spec->catfile($repo, $marker), 'the command was not run');
+};
+
+subtest 'files with unusual names are counted in a git diff' => sub {
+    plan skip_all => 'needs POSIX file names' if $^O eq 'MSWin32';
+    my ($repo, @git) = new_repo();
+    write_files($repo, 'base.c' => "int a;\n");
+    commit_all(@git);
+    # git quotes the last two names in its output; "caf\xc3\xa9" is
+    # café in UTF-8.
+    write_files($repo, "it's.c"           => "int b;\n",
+                       'two words.c'      => "int c;\n",
+                       'say "hi".c'       => "int d;\n",
+                       "caf\xc3\xa9.c"    => "int e;\n");
+    commit_all(@git);
+
+    my ($status, %counts) = run_cloc_diff($repo);
+    is($status, 0, 'cloc succeeds') or return;
+    is($counts{added}{nFiles}, 4, 'counts every new file');
+};
+
+subtest 'files marked export-ignore stay out of a git diff' => sub {
+    my ($repo, @git) = new_repo();
+    write_files($repo, '.gitattributes' => "skipped.c export-ignore\n",
+                       'skipped.c'      => "int a;\n",
+                       'kept.c'         => "int a;\n");
+    commit_all(@git);
+    # .gitattributes itself is unchanged, so it is not one of the files
+    # to compare, yet git archive must still honor it.
+    write_files($repo, 'skipped.c' => "int a;\nint b;\n",
+                       'kept.c'    => "int a;\nint b;\n");
+    commit_all(@git);
+
+    my ($status, %counts) = run_cloc_diff($repo);
+    is($status, 0, 'cloc succeeds') or return;
+    is($counts{added}{code}, 1, 'counts only the file not marked');
+};
+
+subtest 'a symbolic link in a commit cannot redirect files elsewhere' => sub {
+    plan skip_all => 'needs symbolic links' if $^O eq 'MSWin32';
+    my ($repo, @git) = new_repo();
+    my $outside = tempdir(TMPDIR => 1, CLEANUP => 1);
+    # A crafted commit which git itself would never make: a symbolic
+    # link 'evil' to a directory outside the repository, and a file
+    # whose tree entry is named 'evil/payload.py'.  The 999 files
+    # before them put the two in different groups of 1,000 files,
+    # which cloc 2.13 extracted with separate tar commands.
+    my $blob    = git_object(\@git, 'blob', "x = 1\n");
+    my $link    = git_object(\@git, 'blob', $outside);
+    my $payload = git_object(\@git, 'blob', "payload = 1\n");
+    my $before  = git_tree(\@git, ['100644', 'base.py', $blob]);
+    my $after   = git_tree(\@git,
+                           (map { ['100644', sprintf('a%04d.py', $_), $blob] } 1..999),
+                           ['120000', 'evil'           , $link   ],
+                           ['100644', 'evil/payload.py', $payload]);
+    my $c1 = git_output(@git, 'commit-tree', '-m', 'before', $before);
+    my $c2 = git_output(@git, 'commit-tree', '-m', 'after', '-p', $c1, $after);
+    system(@git, 'update-ref', 'HEAD', $c2) == 0 or die "git update-ref failed";
+
+    my ($status) = run_cloc_diff($repo);
+    ok(!-e File::Spec->catfile($outside, 'payload.py'), 'nothing written through the link');
+    is($status, 0, 'cloc succeeds');
+};
+
 done_testing();
 print "Finished testing $cloc\n";
 
@@ -200,6 +274,32 @@ sub commit_all { # {{{1
     my (@git) = @_;
     system(@git, 'add', '-A') == 0 or die "git add failed";
     system(@git, 'commit', '-q', '-m', 'commit') == 0 or die "git commit failed";
+} # 1}}}
+sub git_output { # {{{1
+    # Run a command without a shell and return its output, chomped.
+    my (@cmd) = @_;
+    open my $fh, '-|', @cmd or die "Cannot run $cmd[0]: $!";
+    my $output = do { local $/; <$fh> };
+    close $fh or die "Failed: @cmd";
+    chomp $output;
+    return $output;
+} # 1}}}
+sub git_object { # {{{1
+    # Write a raw git object, unchecked, and return its id.
+    my ($ra_git, $type, $contents) = @_;
+    my ($fh, $file) = tempfile(TMPDIR => 1, UNLINK => 1);
+    binmode $fh;
+    print {$fh} $contents;
+    close $fh or die "Cannot close $file: $!";
+    return git_output(@{$ra_git}, 'hash-object', '-w', '--literally',
+                      '-t', $type, $file);
+} # 1}}}
+sub git_tree { # {{{1
+    # Write a tree object from [mode, name, id] entries, which must
+    # already be in git's order.
+    my ($ra_git, @entries) = @_;
+    my $tree = join '', map { "$_->[0] $_->[1]\0" . pack('H*', $_->[2]) } @entries;
+    return git_object($ra_git, 'tree', $tree);
 } # 1}}}
 sub run_cloc_diff { # {{{1
     # Run 'cloc --git --diff HEAD~1 HEAD' in $repo.  Return its exit

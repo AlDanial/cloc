@@ -5768,9 +5768,9 @@ sub replace_git_hash_with_tarfile {          # {{{1
     #               <union of files that changed and exist in this commit>
     #            git archive -o tarfile2 *git_hash2* \
     #               <union of files that changed and exist in this commit>
-    #          To avoid "Argument list too long" error, repeat the git
-    #          archive step with chunks of 30,000 files at a time then
-    #          merge the tar files as the final step.
+    #          The file lists can be too long for a command line, so
+    #          git_archive() puts the files in a temporary tree and
+    #          archives that tree.
     #   Regular count:
     #       Simply make a tar file of all files in the git repo.
 
@@ -6025,113 +6025,90 @@ sub empty_tar {                              # {{{1
     return $Tarfile;
 } # 1}}}
 sub git_archive {                            # {{{1
-    # Invoke 'git archive' as a system command to create a tar file
-    # using the given argument(s).
+    # Invoke 'git archive' as a system command to make a tar file (a
+    # zip file on Windows) of commit $A1.  $A2 is a reference to a list
+    # of the files to put in it, or the name of one file, or empty for
+    # every file.  No file name passes through a shell.
     my ($A1, $A2) = @_;
     print "-> git_archive($A1)\n" if $opt_v > 2;
 
-    my $args = undef;
-    my @File_Set = ( );
-    my $n_sets   = 1;
+    my @git      = ('git', '-c', 'safe.directory=*');
+    my $tree_ish = $A1;
+    my @paths    = ();
     if (ref $A2 eq 'ARRAY') {
-        # Avoid "Argument list too long" for the git archive command
-        # by splitting the inputs into sets of 10,000 files (issue 273).
-        my $FILES_PER_ARCHIVE = 1_000;
-           $FILES_PER_ARCHIVE =   100 if $ON_WINDOWS; # github.com/AlDanial/cloc/issues/404
-
-        my $n_files  = scalar(@{$A2});
-        $n_sets = $n_files/$FILES_PER_ARCHIVE;
-        $n_sets = 1 + int($n_sets) if $n_sets > int($n_sets);
-        $n_sets = 1 if !$n_sets;
-        foreach my $i (0..$n_sets-1) {
-            @{$File_Set[$i]} = ( );
-            my $start = $i*$FILES_PER_ARCHIVE;
-            my $end   = smaller(($i+1)*$FILES_PER_ARCHIVE, $n_files) - 1;
-            # Wrap each file name in single quotes to protect spaces
-            # and other odd characters.  File names that themselves have
-            # single quotes are instead wrapped in double quotes.  File
-            # names with both single and double quotes... jeez.
-            foreach my $fname (@{$A2}[$start .. $end]) {
-                if      ($fname =~ /^".*?\\".*?"$/) {
-                    # git pre-handles filenames with double quotes by backslashing
-                    # each double quote then surrounding entire name in double
-                    # quotes; undo this otherwise archive command crashes
-                    $fname =~ s/\\"/"/g;
-                    $fname =~ s/^"(.*)"$/$1/;
-                } elsif ($fname =~ /'/ or $ON_WINDOWS) {
-                    push @{$File_Set[$i]}, "\"$fname\"";
-                } else {
-                    push @{$File_Set[$i]}, "'$fname'";
-                }
-            }
-            unshift @{$File_Set[$i]}, "$A1 ";  # prepend git hash to beginning of list
-
-##xx#        # don't include \$ in the regex because git handles these correctly
-#            # to each word in @{$A2}[$start .. $end]: first backslash each
-#            # single quote, then wrap all entries in single quotes (#320)
-#            push @File_Set,
-#                 "$A1 " . join(" ", map {$_ =~ s/'/\'/g; $_ =~ s/^(.*)$/'$1'/g; $_}
-##                "$A1 " . join(" ", map {$_ =~ s/([\s\(\)\[\]{}';\^\?])/\\$1/g; $_}
-#                              @{$A2}[$start .. $end]);
-        }
-    } else {
-        if (defined $A2) {
-            push @{$File_Set[0]}, "$A1 $A2";
-        } else {
-            push @{$File_Set[0]}, "$A1";
-        }
+        # Archive a temporary tree which holds just these files: one
+        # 'git archive' however many files there are (#273, #404, #1004).
+        $tree_ish = git_subset_tree($A1, $A2);
+        # git archive narrows a tree to the current directory, but the
+        # paths in this tree are already relative to it; so archive
+        # from the top of the work tree.
+        chomp(my $top = `git -c "safe.directory=*" rev-parse --show-cdup`);
+        push @git, '-C', $top if $top ne "";
+    } elsif (defined $A2 and $A2 ne "") {
+        @paths = ($A2);
     }
 
-    my $archive_ext = $ON_WINDOWS ? '.zip'         : '.tar';
-    my $format      = $ON_WINDOWS ? '--format=zip' : "";
-    my %temp_options = (UNLINK => 1);
+    my ($Tarfh, $Tarfile);
+    my $archive_ext = $ON_WINDOWS ? '.zip' : '.tar';
     if ($opt_sdir) {
-        File::Path::mkpath($opt_sdir) unless is_dir($opt_sdir);
-        $temp_options{DIR} = $opt_sdir;
+      File::Path::mkpath($opt_sdir) unless is_dir($opt_sdir);
+      ($Tarfh, $Tarfile) = tempfile(UNLINK => 1, DIR => $opt_sdir, SUFFIX => $archive_ext);  # delete on exit
+    } else {
+      ($Tarfh, $Tarfile) = tempfile(UNLINK => 1, SUFFIX => $archive_ext);  # delete on exit
     }
+    close $Tarfh;
+    $Tarfile = File::Spec->rel2abs($Tarfile);
 
-    my ($Tarfh, $Tarfile) = tempfile(%temp_options, SUFFIX => $n_sets > 1 ? '.tar' : $archive_ext);
-    close $Tarfh or die "Failed to close temporary archive $Tarfile: $!";
-
-    my $batch_file = $Tarfile;
-    my $extract_dir;
-    if ($n_sets > 1) {
-        # Both GNU and BSD tar can extract and repack, but BSD tar cannot concatenate.
-        $extract_dir = tempdir(CLEANUP => 1, DIR => dirname($Tarfile));
-        my $batch_fh;
-        ($batch_fh, $batch_file) = tempfile(%temp_options, SUFFIX => $archive_ext);
-        close $batch_fh or die "Failed to close temporary archive $batch_file: $!";
-    }
-
-    foreach my $i (0..$n_sets-1) {
-        my $files_this_commit = join(" ", @{$File_Set[$i]});
-        print "   git_archive(file_set[$i]=$files_this_commit)\n" if $opt_v > 2;
-        my $cmd = "git -c \"safe.directory=*\" archive $format -o \"$batch_file\" $files_this_commit";
-        print $cmd, "\n" if $opt_v;
-        if (system($cmd) != 0 or !can_read($batch_file) or !get_size($batch_file)) {
-            die "Failed to create archive of files from git.";
-        }
-
-        if (defined $extract_dir) {
-            my @extract = ('tar', '-x', '-f', $batch_file, '-C', $extract_dir);
-            print join(' ', @extract), "\n" if $opt_v;
-            system(@extract) == 0 or die "Failed to extract archive of files from git.";
-        }
-    }
-
-    if (defined $extract_dir) {
-        my @pack = ('tar', '-c', '-f', $Tarfile, '-C', $extract_dir, '.');
-        print join(' ', @pack), "\n" if $opt_v;
-        if (system(@pack) != 0 or !can_read($Tarfile) or !get_size($Tarfile)) {
-            die "Failed to combine archives of files from git.";
-        }
+    my @cmd = (@git, 'archive', ($ON_WINDOWS ? '--format=zip' : ()),
+               '-o', $Tarfile, $tree_ish, @paths);
+    print join(" ", @cmd), "\n" if $opt_v;
+    if (system(@cmd) != 0 or !can_read($Tarfile) or !get_size($Tarfile)) {
+        die "Failed to create archive of files from git.";
     }
     print "<- git_archive() made $Tarfile\n" if $opt_v > 2;
     return $Tarfile
 } # 1}}}
-sub smaller {                                # {{{1
-    my( $a, $b ) = @_;
-    return $a < $b ? $a : $b;
+sub git_subset_tree {                        # {{{1
+    # Return the id of a new git tree which holds just the files in
+    # @{$ra_files} as they are in commit $commit, plus its .gitattributes
+    # files so that git archive honors export-ignore and export-subst as
+    # it does for the whole commit.  The tree is made in a temporary
+    # index, so the repository's own index is untouched.
+    my ($commit, $ra_files) = @_;
+    print "-> git_subset_tree($commit)\n" if $opt_v > 2;
+
+    # The file names are as 'git ls-tree' gives them, with unusual
+    # names in quotes; 'git update-index --index-info' reads that form.
+    my %missing  = map { $_ => 1 } @{$ra_files};
+    my $git      = 'git -c "safe.directory=*"';
+    my @selected = ();
+    foreach my $entry (`$git ls-tree -r $commit`) {
+        next unless $entry =~ /\t(.*)$/;
+        my $path = $1;
+        if (exists $missing{$path}) {
+            delete $missing{$path};
+        } elsif ($path !~ m{(^|/)\.gitattributes"?$}) {
+            next;
+        }
+        push @selected, $entry;
+    }
+    die "Failed to list the files in $commit with git." if $?;
+    if (%missing) {
+        die scalar(keys %missing), " of the files to compare are not in ",
+            "$commit, such as ", (sort keys %missing)[0], "\n";
+    }
+
+    my $index_dir = tempdir(CLEANUP => 1, $opt_sdir ? (DIR => $opt_sdir) : ());
+    local $ENV{GIT_INDEX_FILE} =
+        File::Spec->rel2abs(File::Spec->catfile($index_dir, 'index'));
+    open(my $update, "| $git update-index --index-info")
+        or die "Unable to run git update-index: $!";
+    print $update @selected;
+    close($update) or die "Failed to select the files in $commit with git.";
+    chomp(my $tree = `$git write-tree`);
+    die "Failed to make a tree of the files in $commit with git." if $?;
+    print "<- git_subset_tree() made $tree\n" if $opt_v > 2;
+    return $tree;
 } # 1}}}
 sub lower_on_Windows {                       # {{{1
     # If on Unix(-like), do nothing, just return the input.
@@ -14808,7 +14785,7 @@ sub align_from_git {                         # {{{1
     }
     # On the command line, L_tag and R_tag are commit hashes or tags.  Here they are
     # replaced with temp directories like /tmp/vGxIL7AWRw and /tmp/BS400yIQEl
-    my $cmd = "git -c \"safe.directory=*\" --no-pager diff --name-status --diff-filter=ADRM $L_tag $R_tag";
+    my $cmd = "git -c \"safe.directory=*\" --no-pager diff -z --name-status --diff-filter=ADRM $L_tag $R_tag";
     # Note:  the above command has a problematic side-effect in a git-bash
     #        terminal on Windows in that the output file path uses the
     #        native Windows location instead of the Unix-like path.  Here's
@@ -14819,7 +14796,9 @@ sub align_from_git {                         # {{{1
     #        This has to be undone otherwise the file pairing will be broken.
 
 
-    # A = added, D = deleted, M = modified, R = renamed; entries tab separated
+    # A = added, D = deleted, M = modified, R = renamed.  Shown here with
+    # tabs; with -z each field ends with NUL instead, and git does not
+    # quote unusual file names.
     # Example:
     # M   README.md
     # R089    package.json    dist/pack age.json-AND
@@ -14830,9 +14809,12 @@ sub align_from_git {                         # {{{1
 
     print $cmd, "\n" if $opt_v > 1;
     open(GSIM, "$cmd |") or die "Unable to run $cmd  $!";
-    while (<GSIM>) {
-        chomp;
-        my @words = split(/\t/);
+    my @fields = do { local $/ = "\0"; map { chomp; $_ } <GSIM> };
+    close(GSIM);
+    while (@fields) {
+        # a rename has a third field, the new name
+        my @words  = splice(@fields, 0, $fields[0] =~ /^R/ ? 3 : 2);
+        my $record = join("\t", @words);
         if ($ON_MINGW64) {
             # "C:/Users/al/AppData/Local/Temp" => "/tmp"
             $words[1] =~ s{^[A-Z]:/.*?/AppData/Local/Temp}{/tmp};
@@ -14847,7 +14829,7 @@ sub align_from_git {                         # {{{1
             } elsif ($words[0] =~ /^D/) {
                 push @{$ra_removed}, $words[1];
             } else {
-                die "cloc.align_from_git() parse failure with [$_]\n";
+                die "cloc.align_from_git() parse failure with [$record]\n";
             }
         } elsif (scalar(@words) == 3) {
             if ($words[0] =~ /^R/) { # rename
@@ -14860,13 +14842,12 @@ sub align_from_git {                         # {{{1
             } elsif ($words[0] =~ /^D/) {
                 push @{$ra_removed}, $words[1];
             } else {
-                die "cloc.align_from_git() parse failure with [$_]\n";
+                die "cloc.align_from_git() parse failure with [$record]\n";
             }
         } else {
             die "Unexpected output from git diff --name-status\n";
         }
     }
-    close(GSIM);
 
     print "<- align_from_git()\n" if $opt_v > 2;
     return;
