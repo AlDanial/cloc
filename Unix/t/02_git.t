@@ -204,6 +204,24 @@ subtest 'files with unusual names are counted in a git diff' => sub {
     is($counts{added}{nFiles}, 4, 'counts every new file');
 };
 
+subtest 'git diff from a subdirectory counts that subdirectory' => sub {
+    my ($repo, @git) = new_repo();
+    mkdir File::Spec->catdir($repo, 'sub') or die "Cannot make sub: $!";
+    write_files($repo, 'top.c'                           => "int t;\n",
+                       File::Spec->catfile('sub', 'a.c') => "int a;\n",
+                       File::Spec->catfile('sub', 'b.c') => "int b;\n");
+    commit_all(@git);
+    write_files($repo, 'top.c'                           => "int t;\nint u;\n",
+                       File::Spec->catfile('sub', 'a.c') => "int a;\nint c;\n",
+                       File::Spec->catfile('sub', 'b.c') => "int b;\nint d;\n");
+    commit_all(@git);
+
+    my ($status, %counts) = run_cloc_diff($repo, 'sub');
+    is($status, 0, 'cloc succeeds') or return;
+    is($counts{added}{code}     , 2, 'counts the lines added in the subdirectory');
+    is($counts{modified}{nFiles}, 2, 'pairs the files in the subdirectory');
+};
+
 subtest 'files marked export-ignore stay out of a git diff' => sub {
     my ($repo, @git) = new_repo();
     write_files($repo, '.gitattributes' => "skipped.c export-ignore\n",
@@ -302,11 +320,13 @@ sub git_tree { # {{{1
     return git_object($ra_git, 'tree', $tree);
 } # 1}}}
 sub run_cloc_diff { # {{{1
-    # Run 'cloc --git --diff HEAD~1 HEAD' in $repo.  Return its exit
-    # status and its YAML output as parsed by load_yaml().
-    my ($repo) = @_;
+    # Run 'cloc --git --diff HEAD~1 HEAD' in $repo, or in its
+    # subdirectory $subdir.  Return its exit status and its YAML output
+    # as parsed by load_yaml().
+    my ($repo, $subdir) = @_;
+    my $dir = defined $subdir ? File::Spec->catdir($repo, $subdir) : $repo;
     my $out = File::Spec->catfile(tempdir(TMPDIR => 1, CLEANUP => 1), 'results.yaml');
-    chdir $repo or die "Cannot enter $repo: $!";
+    chdir $dir or die "Cannot enter $dir: $!";
     my $status = system($^X, $cloc, '--git', '--diff', '--yaml', '--quiet',
                         '--out', $out, 'HEAD~1', 'HEAD');
     chdir $work_dir or die "Cannot return to $work_dir: $!";

@@ -5761,7 +5761,7 @@ sub replace_git_hash_with_tarfile {          # {{{1
     #            git ls-tree --name-only -r *git_hash2*
     #          Next, get listings of files that changed with git_hash1
     #          and git_hash2.
-    #            git diff-tree -r --no-commit-id --name-only *git_hash1* *git_hash2*
+    #            git diff-tree -r --no-commit-id --name-only --relative *git_hash1* *git_hash2*
     #          Finally, make two tar files of git repos1 and 2 where the file
     #          listing is the union of changes.
     #            git archive -o tarfile1 *git_hash1* \
@@ -5851,8 +5851,10 @@ sub replace_git_hash_with_tarfile {          # {{{1
             my @right_files = ();
             if ($opt_git_diff_rel) {
                 # Strategy 1:  Union files are what git considers have changed
-                #              between the two commits.
-                my $git_list_cmd = "git -c \"safe.directory=*\" diff-tree -r --no-commit-id --name-only $Left $Right";
+                #              between the two commits.  --relative: in a
+                #              subdirectory, only its files, named as
+                #              'git ls-tree' names them.
+                my $git_list_cmd = "git -c \"safe.directory=*\" diff-tree -r --no-commit-id --name-only --relative $Left $Right";
                 # print "$git_list_cmd\n" if $opt_v;
                 foreach my $file (`$git_list_cmd`) {
                     chomp($file);
