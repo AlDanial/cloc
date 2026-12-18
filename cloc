@@ -2771,18 +2771,20 @@ sub count_files {                            # {{{1
         my ($all_line_count, $blank_count, $comment_count, $code_count) = (0, 0, 0, 0);
         if (!$opt_only_count_files) {
             if ($opt_use_sloccount and $Language{$file} =~ /^(C|C\+\+|XML|PHP|Pascal|Java)$/) {
-                chomp ($blank_count     = `grep -cv \"[^[:space:]]\" '$file'`);
-                chomp ($all_line_count  = `cat '$file' | wc -l`);
+                # The file name reaches each shell command as "$1", which
+                # the shell does not parse, so any name is safe.
+                chomp ($blank_count     = sh_output('grep -cv "[^[:space:]]" < "$1"', $file));
+                chomp ($all_line_count  = sh_output('wc -l < "$1"', $file));
                 if      ($Language{$file} =~ /^(C|C\+\+)$/) {
-                    $code_count = `cat '$file' | c_count      | head -n 1`;
+                    $code_count = sh_output('c_count      < "$1" | head -n 1', $file);
                 } elsif ($Language{$file} eq "XML") {
-                    $code_count = `cat '$file' | xml_count    | head -n 1`;
+                    $code_count = sh_output('xml_count    < "$1" | head -n 1', $file);
                 } elsif ($Language{$file} eq "PHP") {
-                    $code_count = `cat '$file' | php_count    | head -n 1`;
+                    $code_count = sh_output('php_count    < "$1" | head -n 1', $file);
                 } elsif ($Language{$file} eq "Pascal") {
-                    $code_count = `cat '$file' | pascal_count | head -n 1`;
+                    $code_count = sh_output('pascal_count < "$1" | head -n 1', $file);
                 } elsif ($Language{$file} eq "Java") {
-                    $code_count = `cat '$file' | java_count   | head -n 1`;
+                    $code_count = sh_output('java_count   < "$1" | head -n 1', $file);
                 } else {
                     die "SLOCCount match failure: file=[$file] lang=[$Language{$file}]";
                 }
@@ -15166,6 +15168,16 @@ sub external_utility_exists {                # {{{1
     }
 
     return $success;
+} # 1}}}
+sub sh_output {                              # {{{1
+    # Run the fixed shell command $script with $file as "$1" and return
+    # what it prints.  The shell does not parse the file name.  Unix only.
+    my ($script, $file) = @_;
+    open(my $fh, '-|', 'sh', '-c', $script, 'sh', $file)
+        or die "Unable to run sh: $!";
+    my $output = do { local $/; <$fh> };
+    close($fh);
+    return defined $output ? $output : "";
 } # 1}}}
 sub write_xsl_file {                         # {{{1
     print "-> write_xsl_file\n" if $opt_v > 2;

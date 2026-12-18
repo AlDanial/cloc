@@ -3,6 +3,8 @@ use warnings;
 use strict;
 use Test::More;
 use File::Copy "cp";
+use File::Spec;
+use File::Temp qw(tempdir);
 use Cwd;
 use Getopt::Std;
 my %opt;
@@ -1166,6 +1168,38 @@ foreach my $t (@Tests) {
          "--sum-reports can combine reports made with --total");
 }
 
+# --use-sloccount must not give a shell a file name to parse.  Stand-ins
+# for the SLOCCount programs are enough to reach that code.
+SKIP: {
+    skip "needs a POSIX shell", 2 if $ON_WINDOWS;
+    my $bin = tempdir(TMPDIR => 1, CLEANUP => 1);
+    open my $fh, '>', "$bin/c_count" or die "Cannot write $bin/c_count: $!";
+    # cloc probes for c_count with an argument; then it pipes in a file.
+    print {$fh} "#!/bin/sh\n",
+                "[ \$# -gt 0 ] && exit 0\n",
+                "n=\$(grep -c . )\n",
+                "echo \"\$n -\"\n";
+    close $fh;
+    chmod 0755, "$bin/c_count";
+
+    my $dir    = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my $marker = 'cloc_ran_a_file_name';
+    open $fh, '>', "$dir/q'\$(touch $marker)'.c" or die "Cannot write: $!";
+    print {$fh} "int a;\n\nint b;\n";
+    close $fh;
+
+    local $ENV{PATH} = "$bin:$ENV{PATH}";
+    chdir $dir or die "Cannot enter $dir: $!";
+    # hide cloc's "Using c_count ..." notice
+    open my $stderr, '>&', \*STDERR or die "Cannot save STDERR: $!";
+    open STDERR, '>', File::Spec->devnull() or die "Cannot redirect STDERR: $!";
+    my $yaml = cloc_output('--use-sloccount', '--yaml', '.');
+    open STDERR, '>&', $stderr or die "Cannot restore STDERR: $!";
+    chdir $work_dir or die "Cannot return to $work_dir: $!";
+    ok(!-e "$dir/$marker", "--use-sloccount: a file name is not run as a command");
+    like($yaml, qr/^\s*code:\s*2\s*$/m, "--use-sloccount: the file is still counted");
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
@@ -1193,6 +1227,14 @@ sub load_yaml { # {{{1
     }
     close IN;
     return %result
+} # 1}}}
+sub cloc_output { # {{{1
+    # Run cloc with these arguments, without a shell; return its output.
+    my (@args) = @_;
+    open my $fh, '-|', $^X, $cloc, '--quiet', @args or die "Cannot run $cloc: $!";
+    my $output = do { local $/; <$fh> };
+    close $fh;
+    return $output // '';
 } # 1}}}
 sub make_898_weird_filename { # {{{1
     my $parent_dir = "../tests/inputs/issues/898";
