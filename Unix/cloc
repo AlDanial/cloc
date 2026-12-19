@@ -285,6 +285,7 @@ my (
     $opt_total                ,
    );
 
+@ARGV = unicode_argv(@ARGV);
 my $getopt_success = GetOptions(             # {{{1
    "by_file|by-file"                         => \$opt_by_file             ,
    "by_file_by_lang|by-file-by-lang"         => \$opt_by_file_by_lang     ,
@@ -6168,6 +6169,9 @@ sub make_file_list {                         # {{{1
         ($fh, $filename) = tempfile(UNLINK => 1);  # delete file on exit
         print "Using temp file list [$filename]\n" if $opt_v;
     }
+    # Names from unicode_argv() must survive the round trip through this file.
+    binmode($fh, ':utf8') if $ON_WINDOWS and
+                              grep { /[^\x00-\xFF]/ } @{$ra_arg_list};
 
     my @dir_list = ();
     foreach my $file_or_dir (@{$ra_arg_list}) {
@@ -6511,6 +6515,8 @@ sub remove_duplicate_files {                 # {{{1
         }
         chomp($file);
         $file =~ s{\\}{/}g if $ON_WINDOWS;
+        # back to bytes, if possible, when make_file_list() wrote UTF-8
+        utf8::downgrade($file, 1) if $ON_WINDOWS;
         $rh_Language->{$file} = $language;
         push @{$files_by_size{$size_in_bytes}}, $file;
         if ($opt_skip_uniqueness) {
@@ -6723,7 +6729,12 @@ sub open_file {                              # {{{1
         $use_new_file, # whether to use `new IO::File` or `open` when not using Win32::LongPath
         ) = @_;
     my $fh = undef;
-    if (defined $opt_encoding) {
+    if (defined $opt_encoding and $ON_WINDOWS and $HAVE_Win32_Long_Path
+                              and $filename =~ /[^\x00-\xFF]/) {
+        # only openL can open files with Unicode names
+        openL(\$fh, "<:encoding($opt_encoding)", $filename) or
+            die "Failed openL('<:encoding($opt_encoding)', $filename): $^E";
+    } elsif (defined $opt_encoding) {
         open($fh,"<:encoding($opt_encoding)", $filename) or
             die "Failed open('<:encoding($opt_encoding)', $filename): $!";
     } else {
@@ -7343,6 +7354,69 @@ sub call_counter {                           # {{{1
     print "<- call_counter($total_lines, $blank_lines, $comment_lines)\n"
         if $opt_v > 2;
     return ($total_lines, $blank_lines, $comment_lines);
+} # 1}}}
+sub unicode_argv {                           # {{{1
+    # On Windows, Perl populates @ARGV using the ANSI code page.  Characters
+    # not in this code page, for example Chinese characters when the code
+    # page is 1252, are irreversibly replaced with '?' or a lookalike.
+    # Return the given arguments with each such damaged entry replaced by
+    # its original Unicode value.  All other entries, including non-ASCII
+    # ones which the code page can represent, are returned unchanged.
+    #
+    # Needs Win32::API to get the Unicode command line and Win32::LongPath to
+    # open files with Unicode names; without them the arguments are returned
+    # as they came in.
+    my @args = @_;
+    return @args unless @args and $ON_WINDOWS and $HAVE_Win32_Long_Path;
+    eval "use Win32; use Win32::API;";
+    return @args unless defined $Win32::API::VERSION;
+
+    my $code_page = Win32::GetACP();
+    my $ansi = Encode::find_encoding($code_page == 65001 ? "UTF-8"
+                                                         : "cp$code_page");
+    return @args unless defined $ansi;
+
+    my $GetCommandLineW    = Win32::API::More->new(
+        'kernel32', 'GetCommandLineW'   , ''  , 'N');
+    my $CommandLineToArgvW = Win32::API::More->new(
+        'shell32' , 'CommandLineToArgvW', 'NP', 'N');
+    my $lstrlenW           = Win32::API::More->new(
+        'kernel32', 'lstrlenW'          , 'N' , 'I');
+    return @args unless $GetCommandLineW and $CommandLineToArgvW and $lstrlenW;
+
+    my $ptr_size = length(pack('P', 0));
+    my $ptr      = $ptr_size == 8 ? 'Q' : 'L';
+    my $argc     = pack('L', 0);
+    my $argv     = $CommandLineToArgvW->Call($GetCommandLineW->Call(), $argc);
+    return @args unless $argv;
+    $argc = unpack('L', $argc);
+
+    # The command line also has perl.exe, its switches, and the name of this
+    # script.  The arguments of interest are the last ones.
+    return @args if $argc < scalar @args;
+    my @pointers = unpack("$ptr*",
+                          unpack('P' . $argc*$ptr_size, pack($ptr, $argv)));
+    @pointers = @pointers[-scalar(@args) .. -1];
+
+    for (my $i = 0; $i < scalar @args; $i++) {
+        my $n_bytes = 2 * $lstrlenW->Call($pointers[$i]);
+        next unless $n_bytes;
+        my $unicode = Encode::decode('UTF-16LE',
+                          unpack("P$n_bytes", pack($ptr, $pointers[$i])));
+        my $bytes = $args[$i];  # a copy; decode() may modify its input
+        next if $ansi->decode($bytes) eq $unicode;
+        if (is_dir($unicode)) {
+            # File::Find can't work with Unicode names, use the 8.3 name
+            $args[$i] = Win32::GetANSIPathName($unicode);
+        } else {
+            $args[$i] = $unicode;
+            # printing this name is intentional, don't warn about it
+            $SIG{__WARN__} = sub {
+                warn @_ unless $_[0] =~ /^Wide character in /;
+            };
+        }
+    }
+    return @args;
 } # 1}}}
 sub windows_glob {                           # {{{1
     # Windows doesn't expand wildcards.  Use code from Sean M. Burke's
