@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00548887252807617
+  n_files            : 1
+  n_lines            : 2
+  files_per_second   : 182.186777864651
+  lines_per_second   : 364.373555729302
+  report_file        : /home/al/git-cloc/tests/outputs/issues/1016/results.yaml
+'Python' :
+  nFiles: 1
+  blank: 0
+  comment: 1
+  code: 1
+SUM: 
+  blank: 0
+  comment: 1
+  code: 1
+  nFiles: 1

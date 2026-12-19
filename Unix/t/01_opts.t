@@ -947,6 +947,14 @@ my @Tests = (
                    'ref'  => '../tests/outputs/issues/998/result.yaml',
                 },
 
+                {
+                   'name' => 'Chinese filename #1016',
+                   'cd'   => '../tests/inputs/issues/1016',
+                   'args' => '测试.py',
+#                  'ref'  => '../../../outputs/issues/1016/results.yaml',
+                   'ref'  => '../tests/outputs/issues/1016/results.yaml',
+                },
+
             );
 
 my $ON_WINDOWS = 0;
