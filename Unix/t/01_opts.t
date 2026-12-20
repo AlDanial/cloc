@@ -1259,6 +1259,40 @@ SKIP: {
     like($yaml, qr/^\s*code:\s*2\s*$/m, "--use-sloccount: the file is still counted");
 }
 
+# The row order for diff reports should reflect the total code lines, not
+# the memory addresses of the per-file or per-language count hashes.
+{
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my @examples = (
+        ['few.c', 'int v', 2],
+        ['middle.js', 'const v', 5],
+        ['many.py', 'v', 9],
+    );
+    for my $side ('before', 'after') {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        for my $example (@examples) {
+            my ($file, $prefix, $lines) = @$example;
+            open my $fh, '>', "$dir/$side/$file" or die "Cannot write $file: $!";
+            for my $n (1 .. ($side eq 'before' ? 1 : $lines)) {
+                print {$fh} "$prefix$n = $n;\n";
+            }
+            close $fh;
+        }
+    }
+    my @paths = ("$dir/before", "$dir/after");
+    my @order = ('Python', 'JavaScript', 'C');
+    my $csv = cloc_output('--hide-rate', '--diff', '--csv', @paths);
+    is_deeply([$csv =~ /^(Python|JavaScript|C),/mg], \@order, '--diff --csv sorts by total code lines');
+    my $md = cloc_output('--hide-rate', '--diff', '--md', @paths);
+    is_deeply([$md =~ /^(Python|JavaScript|C)\|/mg], \@order, '--diff --md sorts by total code lines');
+    my $xml = cloc_output('--hide-rate', '--diff', '--xml', @paths);
+    for my $status (qw(same modified added removed)) {
+        my ($section) = $xml =~ m{<$status>(.*?)</$status>}s;
+        is_deeply([($section // '') =~ /<language name="([^"]+)"/g], \@order,
+                  "--diff --xml sorts $status rows by total code lines");
+    }
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
