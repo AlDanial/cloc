@@ -948,11 +948,10 @@ my @Tests = (
                 },
 
                 {
-                   'name' => 'Chinese filename #1016',
-                   'cd'   => '../tests/inputs/issues/1016',
+                   'name' => 'Chinese filename #1012',
+                   'cd'   => '../tests/inputs/issues/1012',
                    'args' => '测试.py',
-#                  'ref'  => '../../../outputs/issues/1016/results.yaml',
-                   'ref'  => '../tests/outputs/issues/1016/results.yaml',
+                   'ref'  => '../tests/outputs/issues/1012/results.yaml',
                 },
 
             );

@@ -4055,6 +4055,19 @@ sub diff_header_sum {                        # {{{1
     }
     return $sum_lines, $sum_files, $BY_FILE, $BY_LANGUAGE;
 } # 1}}}
+sub diff_report_order_by_code {             # {{{1
+    my ($rhhh_count) = @_;
+    my %code_total;
+    foreach my $name (keys %{$rhhh_count}) {
+        my $rh_code = $rhhh_count->{$name}{'code'} || {};
+        $code_total{$name} = 0;
+        foreach my $status (qw(same modified added removed)) {
+            $code_total{$name} += $rh_code->{$status} || 0;
+        }
+    }
+    return sort { $code_total{$b} <=> $code_total{$a} or $a cmp $b }
+           keys %code_total;
+} # 1}}}
 sub diff_xml_report {                        # {{{1
     # returns an array of lines containing the results
     my ($version    , # in
@@ -4084,13 +4097,10 @@ sub diff_xml_report {                        # {{{1
         $ALREADY_SHOWED_HEADER = 1;
     }
 
+    my @ordered = diff_report_order_by_code($rhhh_count);
     foreach my $S (qw(same modified added removed)) {
         push @results, "  <$S>";
-        foreach my $lang_or_file (sort {
-                                     $rhhh_count->{$b}{'code'} <=>
-                                     $rhhh_count->{$a}{'code'}
-                                   }
-                              keys %{$rhhh_count}) {
+        foreach my $lang_or_file (@ordered) {
             my $L = "";
 
             if ($BY_FILE) {
@@ -4211,11 +4221,7 @@ sub diff_csv_report {                        # {{{1
         $rhhh_count->{$lang_or_file}{'code'}{'added'} = 0 unless
             defined $rhhh_count->{$lang_or_file}{'code'};
     }
-    foreach my $lang_or_file (sort {
-                                 $rhhh_count->{$b}{'code'} <=>
-                                 $rhhh_count->{$a}{'code'}
-                               }
-                          keys %{$rhhh_count}) {
+    foreach my $lang_or_file (diff_report_order_by_code($rhhh_count)) {
         if ($BY_FILE) {
             $line = rm_leading_tempdir($lang_or_file, \%TEMP_DIR) . "$DELIM ";
         } else {
@@ -5050,11 +5056,11 @@ sub generate_report {                        # {{{1
               if ($opt_by_percent eq 't') {
                 $str .= sprintf("%3.2f", $sum_blank   ? $rhh_count->{$lang_or_file}{'blank'}   / $sum_blank   * 100 : 0) . ${DELIM} .
                         sprintf("%3.2f", $sum_comment ? $rhh_count->{$lang_or_file}{'comment'} / $sum_comment * 100 : 0) . ${DELIM} .
-                        sprintf("%3.2f", $sum_code    ? $rhh_count->{$lang_or_file}{'code'}    / $sum_code    * 100 : 0) . ${DELIM} ;
+                        sprintf("%3.2f", $sum_code    ? $rhh_count->{$lang_or_file}{'code'}    / $sum_code    * 100 : 0);
               } else {
                 $str .= sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'blank'}   / $DEN * 100 : 0) . ${DELIM} .
                         sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'comment'} / $DEN * 100 : 0) . ${DELIM} .
-                        sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'code'}    / $DEN * 100 : 0) . ${DELIM} ;
+                        sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'code'}    / $DEN * 100 : 0);
               }
             } else {
               $str .= $rhh_count->{$lang_or_file}{'blank'}  . ${DELIM} .
