@@ -9392,6 +9392,7 @@ sub set_constants {                          # {{{1
             'fsl'         => 'Finite State Language' ,
             'jssm'        => 'Finite State Language' ,
             'fnl'         => 'Fennel'                ,
+            'fl'          => 'Flick'                 ,
             'forth'       => 'Forth'                 ,
             'fr'          => 'Forth'                 ,
             'frt'         => 'Forth'                 ,
@@ -10795,6 +10796,9 @@ sub set_constants {                          # {{{1
     'Fish Shell'         => [
                                 [ 'remove_matches'      , '^\s*#'  ],
                                 [ 'remove_inline'       , '#.*$'   ],
+                            ],
+    'Flick'              => [
+                                [ 'remove_nested_c_comments', 'single_quotes' ],
                             ],
     'Focus'              => [   [ 'remove_matches'      , '^\s*\-\*'  ], ],
     'Forth'              => [
@@ -12553,6 +12557,7 @@ sub set_constants {                          # {{{1
     'Erlang'                       =>   2.11,
     'Fennel'                       =>   2.50,
     'Finite State Language'        =>   2.00,
+    'Flick'                        =>   3.00,
     'Focus'                        =>   1.90,
     'Forth'                        =>   1.25,
     'Fortran 66'                   =>   0.63,

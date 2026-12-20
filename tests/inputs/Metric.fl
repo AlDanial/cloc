@@ -1,0 +1,210 @@
+/* https://github.com/bondiano/flick-lang/raw/refs/heads/main/packages/std/src/Metric.fl
+ */
+/// Counters, gauges, frequencies, histograms and summaries, kept in the
+/// metric registry of the program. A `Metric i s` takes inputs `i` and has
+/// a state `s`; `snapshot` reads them all.
+module Metric exposing (..)
+
+import Duration
+
+/// A metric that takes inputs `i` and has the state `s`.
+type Metric i s
+
+/// The pairs of attributes a metric is reported with.
+type alias Attributes = List (String, String)
+
+type alias CounterState = { count : Float; incremental : Bool }
+type alias GaugeState = { value : Float }
+
+/// How often each word was seen.
+type alias FrequencyState = { occurrences : List (String, Float) }
+
+/// The count of the values up to each boundary, and their total.
+type alias HistogramState = {
+  buckets : List (Float, Float)
+  count : Float
+  min : Float
+  max : Float
+  sum : Float
+}
+
+/// Each quantile with its value, `None` before any input.
+type alias SummaryState = {
+  quantiles : List (Float, Option Float)
+  count : Float
+  min : Float
+  max : Float
+  sum : Float
+}
+
+/// Adds its inputs, or keeps the last one unless it is `incremental`.
+type alias Counter = Metric Float CounterState
+
+/// Keeps the last input.
+type alias Gauge = Metric Float GaugeState
+
+/// Counts the words it gets.
+type alias Frequency = Metric String FrequencyState
+
+type alias Histogram i = Metric i HistogramState
+type alias Summary i = Metric i SummaryState
+
+type alias CounterOptions = {
+  description : Option String
+  attributes : Attributes
+  incremental : Bool
+}
+type alias GaugeOptions = { description : Option String; attributes : Attributes }
+type alias FrequencyOptions = {
+  description : Option String
+  attributes : Attributes
+  preregisteredWords : List String
+}
+type alias HistogramOptions = {
+  description : Option String
+  attributes : Attributes
+  boundaries : List Float
+}
+
+/// `maxAge` and `maxSize` bound the inputs a summary keeps.
+type alias SummaryOptions = {
+  description : Option String
+  attributes : Attributes
+  maxAge : Duration.Duration
+  maxSize : Int
+  quantiles : List Float
+}
+
+/// `boundaries` defaults to exponential ones from 1 millisecond.
+type alias TimerOptions = {
+  description : Option String
+  attributes : Attributes
+  boundaries : Option (List Float)
+}
+
+/// The state of a metric, by kind.
+type State =
+  | CounterValue CounterState
+  | GaugeValue GaugeState
+  | FrequencyValue FrequencyState
+  | HistogramValue HistogramState
+  | SummaryValue SummaryState
+
+/// A metric of the registry and its state.
+type alias Snapshot = {
+  id : String
+  description : Option String
+  attributes : Attributes
+  state : State
+}
+
+/// Names a counter with the given configuration for recording increments.
+counter : String -> CounterOptions -> Counter
+foreign pure counter from "flick:Metric" "flickCounter"
+  arity 2
+
+/// Names a gauge with the given configuration for tracking a current value.
+gauge : String -> GaugeOptions -> Gauge
+foreign pure gauge from "flick:Metric" "flickGauge"
+  arity 2
+
+/// Counts the words; `preregisteredWords` start at 0.
+frequency : String -> FrequencyOptions -> Frequency
+foreign pure frequency from "flick:Metric" "flickFrequency"
+  arity 2
+
+/// Names a histogram for counting observations in configured buckets.
+histogram : String -> HistogramOptions -> Histogram Float
+foreign pure histogram from "flick:Metric" "flickHistogram"
+  arity 2
+
+/// Names a summary for tracking the configured quantiles of observations.
+summary : String -> SummaryOptions -> Summary Float
+foreign pure summary from "flick:Metric" "flickSummary"
+  arity 2
+
+/// A summary whose inputs carry their time, in milliseconds since the epoch.
+summary_with_timestamp : String -> SummaryOptions -> Summary (Float, Float)
+foreign pure summary_with_timestamp from "flick:Metric" "flickSummaryWithTimestamp"
+  arity 2
+
+/// A histogram of durations, in milliseconds.
+timer : String -> TimerOptions -> Histogram Duration.Duration
+foreign pure timer from "flick:Metric" "flickTimer"
+  arity 2
+
+/// The current state of the metric.
+value : Metric i s ->{IO} s
+foreign effect value from "flick:Metric" "flickValue"
+
+/// `metric |> update input`: the input as the metric takes it.
+update : i -> Metric i s ->{IO} Unit
+foreign effect update from "flick:Metric" "update"
+  arity 1
+
+/// `metric |> modify input`: a gauge adds the input instead of keeping it.
+modify : i -> Metric i s ->{IO} Unit
+foreign effect modify from "flick:Metric" "modify"
+  arity 1
+
+/// The metric fed with `f` of each input.
+map_input : (i2 -> i) -> Metric i s -> Metric i2 s
+foreign pure map_input from "flick:Metric" "mapInput"
+  arity 1
+
+/// The metric fed with `input` whatever it gets.
+with_constant_input : i -> Metric i s -> Metric x s
+foreign pure with_constant_input from "flick:Metric" "withConstantInput"
+  arity 1
+
+/// The metric with the attributes added: a separate series.
+with_attributes : Attributes -> Metric i s -> Metric i s
+foreign pure with_attributes from "flick:Metric" "withAttributes"
+  arity 1
+
+/// Runs `task` with the attributes added to every metric it updates.
+with_current_attributes : Attributes -> (Eff r e a)^c ->{r; e} a
+foreign effect with_current_attributes from "flick:Metric" "flickWithCurrentAttributes"
+  arity 1
+  retention call
+
+/// Every metric of the registry and its state.
+snapshot : Unit ->{IO} List Snapshot
+foreign effect snapshot from "flick:Metric" "flickSnapshot"
+  arity 0
+
+/// The registry as text, a line per metric.
+dump : Unit ->{IO} String
+foreign effect dump from "flick:Metric" "flickDump"
+  arity 0
+
+/// The numbers without duplicates, then `Infinity`: boundaries of a histogram.
+boundaries_from_iterable : List Float -> List Float
+foreign pure boundaries_from_iterable from "flick:Metric" "boundariesFromIterable"
+
+/// `count - 1` boundaries `width` apart after `start`, then `Infinity`.
+linear_boundaries : { start : Float; width : Float; count : Int } -> List Float
+foreign pure linear_boundaries from "flick:Metric" "linearBoundaries"
+
+/// `count - 1` boundaries from `start`, each `factor` times the one before,
+/// then `Infinity`.
+exponential_boundaries : { start : Float; factor : Float; count : Int } -> List Float
+foreign pure exponential_boundaries from "flick:Metric" "exponentialBoundaries"
+
+/// Runs `task` counting the fibers it starts and ends.
+enable_runtime_metrics : (Eff r e a)^c ->{Async | r; e} a
+foreign effect enable_runtime_metrics from "flick:Metric" "enableRuntimeMetrics"
+  retention call
+
+/// Runs `task` without counting its fibers.
+disable_runtime_metrics : (Eff r e a)^c ->{Async | r; e} a
+foreign effect disable_runtime_metrics from "flick:Metric" "disableRuntimeMetrics"
+  retention call
+
+/// `enable_runtime_metrics` for the body of a `provide`.
+enable_runtime_metrics_layer : Layer none none none
+foreign pure enable_runtime_metrics_layer from "flick:Metric" "enableRuntimeMetricsLayer"
+
+/// `disable_runtime_metrics` for the body of a `provide`.
+disable_runtime_metrics_layer : Layer none none none
+foreign pure disable_runtime_metrics_layer from "flick:Metric" "disableRuntimeMetricsLayer"

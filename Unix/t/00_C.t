@@ -455,6 +455,11 @@ my @Tests = (
                     'args' => '../tests/inputs/git_helpers.fish',
                 },
                 {
+                    'name' => 'Flick',
+                    'ref'  => '../tests/outputs/Metric.fl.yaml',
+                    'args' => '../tests/inputs/Metric.fl',
+                },
+                {
                     'name' => 'Focus',
                     'ref'  => '../tests/outputs/FOCUS.focexec.yaml',
                     'args' => '../tests/inputs/FOCUS.focexec',

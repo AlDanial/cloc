@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00486993789672852
+  n_files            : 1
+  n_lines            : 210
+  files_per_second   : 205.341427592284
+  lines_per_second   : 43121.6997943797
+  report_file        : ../outputs/Metric.fl.yaml
+'Flick' :
+  nFiles: 1
+  blank: 39
+  comment: 41
+  code: 130
+SUM: 
+  blank: 39
+  comment: 41
+  code: 130
+  nFiles: 1
