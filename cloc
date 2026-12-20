@@ -5042,11 +5042,11 @@ sub generate_report {                        # {{{1
               if ($opt_by_percent eq 't') {
                 $str .= sprintf("%3.2f", $sum_blank   ? $rhh_count->{$lang_or_file}{'blank'}   / $sum_blank   * 100 : 0) . ${DELIM} .
                         sprintf("%3.2f", $sum_comment ? $rhh_count->{$lang_or_file}{'comment'} / $sum_comment * 100 : 0) . ${DELIM} .
-                        sprintf("%3.2f", $sum_code    ? $rhh_count->{$lang_or_file}{'code'}    / $sum_code    * 100 : 0) . ${DELIM} ;
+                        sprintf("%3.2f", $sum_code    ? $rhh_count->{$lang_or_file}{'code'}    / $sum_code    * 100 : 0);
               } else {
                 $str .= sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'blank'}   / $DEN * 100 : 0) . ${DELIM} .
                         sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'comment'} / $DEN * 100 : 0) . ${DELIM} .
-                        sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'code'}    / $DEN * 100 : 0) . ${DELIM} ;
+                        sprintf("%3.2f", $DEN ? $rhh_count->{$lang_or_file}{'code'}    / $DEN * 100 : 0);
               }
             } else {
               $str .= $rhh_count->{$lang_or_file}{'blank'}  . ${DELIM} .
