@@ -416,6 +416,16 @@ C:> cpan -i Win32::LongPath
 C:> pp -M Win32::LongPath -M Encode::Unicode -M Digest::MD5 -c -x -o cloc-2.12.exe cloc-2.12.pl
 ```
 
+If you work with non-ASCII file names, include one or more of
+the following `-M Encode::*` options to the `pp` arguments:
+
+- `-M Encode::CN`  : cp936: Simplified Chinese (GBK)
+- `-M Encode::TW`  : cp950: Traditional Chinese (Big5)
+- `-M Encode::JP`  : cp932: Japanese (Shift-JIS)
+- `-M Encode::KR`  : cp949: Korean
+- `-M Encode::Byte` :  cp874 (Thai) and cp1250–cp1258 (Central European, Cyrillic, Western, Greek,
+Turkish, Hebrew,       Arabic, Baltic, Vietnamese)
+
 A variation on the instructions above is if you installed the portable
 version of Strawberry Perl, you will need to run `portableshell.bat` first
 to properly set up your environment.

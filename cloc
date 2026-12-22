@@ -1325,7 +1325,7 @@ if ($opt_diff_list_file) {
                        );
     foreach my $F (@files_added_tot) {
         if ($ON_WINDOWS) {
-            (my $lc = lc $F) =~ s{\\}{/}g;
+            (my $lc = lc_path($F)) =~ s{\\}{/}g;
             $upper_lower_map{$lc} = $F;
             $F = $lc;
         }
@@ -1333,7 +1333,7 @@ if ($opt_diff_list_file) {
     }
     foreach my $F (@files_removed_tot) {
         if ($ON_WINDOWS) {
-            (my $lc = lc $F) =~ s{\\}{/}g;
+            (my $lc = lc_path($F)) =~ s{\\}{/}g;
             $upper_lower_map{$lc} = $F;
             $F = $lc;
         }
@@ -1341,8 +1341,8 @@ if ($opt_diff_list_file) {
     }
     foreach my $pair (@file_pairs_tot) {
         if ($ON_WINDOWS) {
-            push @{$files_for_set[0]}, lc $pair->[0];
-            push @{$files_for_set[1]}, lc $pair->[1];
+            push @{$files_for_set[0]}, lc_path($pair->[0]);
+            push @{$files_for_set[1]}, lc_path($pair->[1]);
         } else {
             push @{$files_for_set[0]}, $pair->[0];
             push @{$files_for_set[1]}, $pair->[1];
@@ -4047,7 +4047,7 @@ sub diff_header_sum {                        # {{{1
     }
     return $sum_lines, $sum_files, $BY_FILE, $BY_LANGUAGE;
 } # 1}}}
-sub diff_report_order_by_code {             # {{{1
+sub diff_report_order_by_code {              # {{{1
     my ($rhhh_count) = @_;
     my %code_total;
     foreach my $name (keys %{$rhhh_count}) {
@@ -5720,8 +5720,8 @@ sub top_level_SMB_dir {                      # {{{1
         next unless is_dir($entry);
         # gets here if $entry is a directory; now get its nlink value
         my $nlink;
-        if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-            my $stats = statL($entry);
+        if (my $long_name = long_path_name($entry)) {
+            my $stats = statL($long_name);
             $nlink = $stats->{nlink} if defined $stats;
         } else {
             my @stats = stat($entry);
@@ -6128,7 +6128,7 @@ sub lower_on_Windows {                       # {{{1
     # %upper_lower_map is ordinarily populated.
     my ($path,) = @_;
     return $path unless $ON_WINDOWS;
-    my $lower = lc $path;
+    my $lower = lc_path($path);
     $upper_lower_map{$lower} = $path;
     return $lower;
 }
@@ -6239,9 +6239,9 @@ sub make_file_list {                         # {{{1
         }
         if ($opt_no_recurse) {
             my @candidate_file_list = ();
-            if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
+            if (defined long_path_name($dir)) {
                 my $d = Win32::LongPath->new();
-                $d->opendirL($dir);
+                $d->opendirL(long_path_name($dir));
                 foreach my $entry ($d->readdirL()) {
                     my $F = "$dir/$entry";
                     push @candidate_file_list, $F if is_file($F);
@@ -6291,7 +6291,7 @@ sub make_file_list {                         # {{{1
     foreach my $file (@file_list) {
         my $F = lower_on_Windows($file);
         if ($ON_WINDOWS) {
-            (my $lc = lc $file) =~ s{\\}{/}g;
+            (my $lc = lc_path($file)) =~ s{\\}{/}g;
             $upper_lower_map{$lc} = $file;
             $file = $lc;
         }
@@ -6308,8 +6308,8 @@ sub make_file_list {                         # {{{1
         }
 
         my $size_in_bytes;
-        if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-            my $stats = statL($file);
+        if (my $long_name = long_path_name($file)) {
+            my $stats = statL($long_name);
             $size_in_bytes = $stats->{size} if defined $stats;
         } else {
             $size_in_bytes = (stat $file)[7];
@@ -6713,6 +6713,64 @@ sub archive_files {                          # {{{1
             if $File::Find::name =~ m{$ext$};
     }
 } # 1}}}
+my $ANSI_encoding;                           # {{{1
+sub ansi_encoding {
+    # Return the Encode object for the code page Perl and the Windows API
+    # use for byte strings.  Returns undef when the code page is unknown.
+    return $ANSI_encoding if defined $ANSI_encoding;
+    return undef unless $ON_WINDOWS;
+    eval "require Win32;";
+    return undef unless defined &Win32::GetACP;
+    my $code_page = Win32::GetACP();
+    my $enc = Encode::find_encoding($code_page == 65001 ? "UTF-8"
+                                                        : "cp$code_page");
+    $ANSI_encoding = $enc if defined $enc;
+    return $ANSI_encoding;
+}
+# 1}}}
+sub lc_path {                                # {{{1
+    # Lowercase a path without damaging multi-byte characters.  Perl's lc()
+    # treats a byte string as Latin-1, and the second byte of a Chinese
+    # character can fall in the ASCII A-Z range, so lc() on raw ANSI bytes
+    # can turn one valid file name into a different, nonexistent one.
+    my $path = shift @_;
+    return lc $path unless $ON_WINDOWS and defined $path;
+    return lc $path unless $path =~ /[\x80-\xFF]/;
+    return lc $path if $path =~ /[^\x00-\xFF]/;   # already Unicode
+    my $enc = ansi_encoding();
+    return lc $path unless defined $enc;
+    # decode() removes what it converts from $copy.  Bytes left over are an
+    # incomplete trailing character, which decode() drops without croaking.
+    my $copy = $path;
+    my $wide = eval { $enc->decode($copy, Encode::FB_CROAK) };
+    return lc $path unless defined $wide and not length $copy;
+    my $lower = lc $wide;
+    my $bytes = eval { $enc->encode($lower, Encode::FB_CROAK) };
+    return defined $bytes ? $bytes : $path;
+}
+# 1}}}
+sub long_path_name {                         # {{{1
+    # Win32::LongPath works on Unicode strings, while Perl on Windows hands
+    # us file names as bytes in the local ANSI code page (from @ARGV and from
+    # readdir).  Feed those bytes straight to testL(), openL(), or statL()
+    # and every non-ASCII character--Chinese file names, for example--turns
+    # into the wrong code point, so the file appears not to exist.
+    # Return the name to give Win32::LongPath, or undef when it should not
+    # be used, in which case the native file tests and open work on the
+    # ANSI bytes just fine.
+    my $name = shift @_;
+    return undef unless $ON_WINDOWS and $HAVE_Win32_Long_Path;
+    return undef unless defined $name and length $name;
+    return $name if     $name =~ /[^\x00-\xFF]/;  # already a Unicode string
+    return $name if not $name =~ /[\x80-\xFF]/;   # plain ASCII
+    my $enc = ansi_encoding();
+    return undef unless defined $enc;
+    my $copy = $name;   # see lc_path() on why decode() gets a copy
+    my $wide = eval { $enc->decode($copy, Encode::FB_CROAK) };
+    return undef unless defined $wide and not length $copy;
+    return $wide;
+}
+# 1}}}
 sub open_file {                              # {{{1
     # portable method to open a file. On Windows this uses Win32::LongPath to
     # allow reading/writing files past the 255 char path length limit. When on
@@ -6727,17 +6785,18 @@ sub open_file {                              # {{{1
         $use_new_file, # whether to use `new IO::File` or `open` when not using Win32::LongPath
         ) = @_;
     my $fh = undef;
-    if (defined $opt_encoding and $ON_WINDOWS and $HAVE_Win32_Long_Path
-                              and $filename =~ /[^\x00-\xFF]/) {
+    my $long_name = long_path_name($filename);
+    if (defined $opt_encoding and defined $long_name and
+        $filename =~ /[^\x00-\xFF]/) {
         # only openL can open files with Unicode names
-        openL(\$fh, "<:encoding($opt_encoding)", $filename) or
+        openL(\$fh, "<:encoding($opt_encoding)", $long_name) or
             die "Failed openL('<:encoding($opt_encoding)', $filename): $^E";
     } elsif (defined $opt_encoding) {
         open($fh,"<:encoding($opt_encoding)", $filename) or
             die "Failed open('<:encoding($opt_encoding)', $filename): $!";
     } else {
-        if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-            openL(\$fh, $mode, $filename);
+        if (defined $long_name) {
+            openL(\$fh, $mode, $long_name);
         } elsif ($use_new_file) {
             return new IO::File $filename, $mode;
         } else {
@@ -6751,8 +6810,9 @@ sub unlink_file {                            # {{{1
     # allow unlinking files past the 255 char path length limit. Otherwise, the
     # native `unlink` will be used.
     my $filename = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-        return unlinkL($filename);
+    my $long_name = long_path_name($filename);
+    if (defined $long_name) {
+        return unlinkL($long_name);
     }
     return unlink $filename;
 } # 1}}}
@@ -6761,7 +6821,7 @@ sub is_binary {                              # {{{1
     # Win32::LongPath doesn't provide a testL option for -B, but -B
     # accepts a filehandle which does work with files opened with openL.
     my $item = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
+    if (defined long_path_name($item)) {
         my $IN = open_file('<', $item, 0);
         if (defined $IN) {
             my $res = -B $IN;
@@ -6775,16 +6835,16 @@ sub is_binary {                              # {{{1
 sub can_read {                               # {{{1
     # portable method to test if item can be read
     my $item = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-        return testL('r', $item);
+    if (my $long_name = long_path_name($item)) {
+        return testL('r', $long_name);
     }
     return (-r $item);
 } # 1}}}
 sub get_size {                               # {{{1
     # portable method to get size in bytes of a file
     my $filename = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-        return testL('s', $filename);
+    if (my $long_name = long_path_name($filename)) {
+        return testL('s', $long_name);
     }
     return (-s $filename);
 } # 1}}}
@@ -6792,8 +6852,8 @@ sub is_file {                                # {{{1
     # portable method to test if item is a file
     # (-f doesn't work in ActiveState Perl on Windows)
     my $item = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-        return testL('f', $item);
+    if (my $long_name = long_path_name($item)) {
+        return testL('f', $long_name);
     }
     return (-f $item);
 
@@ -6809,8 +6869,8 @@ sub is_file {                                # {{{1
 } # 1}}}
 sub is_dir {                                 # {{{1
     my $item = shift @_;
-    if ($ON_WINDOWS and $HAVE_Win32_Long_Path) {
-        return testL('d', $item);
+    if (my $long_name = long_path_name($item)) {
+        return testL('d', $long_name);
     }
     return (-d $item); # should work everywhere now (July 2017)
 
