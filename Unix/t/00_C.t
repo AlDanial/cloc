@@ -1118,6 +1118,11 @@ my @Tests = (
                     'args' => '../tests/inputs/test1.php',
                 },
                 {
+                    'name' => 'PHP attributes',
+                    'ref'  => '../tests/outputs/php_attributes.php.yaml',
+                    'args' => '../tests/inputs/php_attributes.php',
+                },
+                {
                     'name' => 'Pig Latin',
                     'ref'  => '../tests/outputs/script1-hadoop.pig.yaml',
                     'args' => '../tests/inputs/script1-hadoop.pig',

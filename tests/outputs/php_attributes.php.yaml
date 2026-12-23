@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header :
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.0148530006408691
+  n_files            : 1
+  n_lines            : 32
+  files_per_second   : 67.3264631288324
+  lines_per_second   : 2154.44682012264
+  report_file        : ../tests/outputs/php_attributes.php.yaml
+'PHP' :
+  nFiles: 1
+  blank: 5
+  comment: 6
+  code: 21
+SUM:
+  blank: 5
+  comment: 6
+  code: 21
+  nFiles: 1
