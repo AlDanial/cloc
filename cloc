@@ -2033,8 +2033,8 @@ Usage: $script [options] <file(s)/dir(s)/git hash(es)> | <set 1> <set 2> | <repo
    --diff-timeout <N>        Ignore files which take more than <N> seconds
                              to process.  Default is 10 seconds.  Setting <N>
                              to 0 allows unlimited time.  (Large files with many
-                             repeated lines can cause Algorithm::Diff::sdiff()
-                             to take hours.) See also --timeout.
+                             repeated lines and many differences can take
+                             a long time.)  See also --timeout.
    --docstring-as-code       cloc considers docstrings to be comments, but this is
                              not always correct as docstrings represent regular
                              strings when they appear on the right hand side of an
@@ -7894,7 +7894,7 @@ sub rm_code {                                # {{{1
     chomp( @w_comments_no_blanks  );
     chomp( @no_comments_no_blanks );
 
-    my @sdiffs = sdiff( \@w_comments_no_blanks, \@no_comments_no_blanks, );
+    my @sdiffs = sdiff_lines( \@w_comments_no_blanks, \@no_comments_no_blanks, );
     my @comments = ();
     foreach my $entry (@sdiffs) {
         my ($out_1, $out_2) = ('', '');
@@ -14411,6 +14411,140 @@ warn "undef rah_diff_R[$i]{type} " unless defined $rah_diff_R->[$i]{type};
 
     print "<- write_comments_to_html\n" if $opt_v > 2;
 } # 1}}}
+sub sdiff_lines {                            # {{{1
+    my ($ra_L, $ra_R, ) = @_;
+    # Returns exactly what Algorithm::Diff::sdiff() returns for two arrays
+    # of lines, but is much faster on similar files with many repeated lines.
+
+    print "-> sdiff_lines()\n" if $opt_v > 2;
+
+    my ($first, $last_L, $last_R) = (0, $#{$ra_L}, $#{$ra_R});
+    my @match = ();  # $match[ index in L ] = index in R
+
+    # skip identical lines at the start and end
+    while ($first <= $last_L and $first <= $last_R and
+           $ra_L->[$first] eq $ra_R->[$first]) {
+        $match[$first] = $first;
+        ++$first;
+    }
+    while ($first <= $last_L and $first <= $last_R and
+           $ra_L->[$last_L] eq $ra_R->[$last_R]) {
+        $match[$last_L--] = $last_R--;
+    }
+
+    # Drop lines found on one side only since these can't match.  The
+    # remaining lines are renumbered from 0; @index_L and @index_R have
+    # their original positions.
+    my %in_L     = map { $_ => 1 } @{$ra_L}[$first .. $last_L];
+    my %where_R  = ();  # line => its positions in R, highest first
+    my @index_R  = ();
+    foreach my $i ($first .. $last_R) {
+        next unless $in_L{ $ra_R->[$i] };
+        unshift @{$where_R{ $ra_R->[$i] }}, scalar @index_R;
+        push @index_R, $i;
+    }
+    my @index_L   = grep { $where_R{ $ra_L->[$_] } } ($first .. $last_L);
+    my @positions = map  { $where_R{ $ra_L->[$_] } } @index_L;
+
+    # If the longest common subsequence (LCS) has at least $guess lines,
+    # then at most $n_L - $guess lines of L and $n_R - $guess lines of R
+    # are unmatched, so matches further than this from the diagonal can't be
+    # part of any LCS and may be ignored.  If the guess is too high the
+    # result is still a common subsequence.  Its length is then a safe guess.
+    # Start by guessing that all but 32 lines of the shorter side match.
+    my $n_L   = scalar @index_L;
+    my $n_R   = scalar @index_R;
+    my $guess = ($n_L < $n_R ? $n_L : $n_R) - 32;
+    # not worth guessing if this wouldn't rule out most of the matches
+    $guess = 0 if $guess < 0 or $n_L + $n_R - 2*$guess > $n_R/4;
+    my ($length, $link) = lcs_in_band(\@positions, $n_L - $guess, $n_R - $guess);
+    if ($length < $guess) {
+        ($length, $link) =
+            lcs_in_band(\@positions, $n_L - $length, $n_R - $length);
+    }
+    while ($link) {
+        $match[ $index_L[$link->[1]] ] = $index_R[$link->[2]];
+        $link = $link->[0];
+    }
+
+    my @sdiffs = ();
+    my ($L, $R) = (0, 0);
+    foreach my $i (0 .. scalar @match) {
+        # the final iteration picks up the lines after the last match
+        my $at_end = $i == scalar @match;
+        next unless $at_end or defined $match[$i];
+        my $next_L = $at_end ? scalar @{$ra_L} : $i;
+        my $next_R = $at_end ? scalar @{$ra_R} : $match[$i];
+        while ($L < $next_L and $R < $next_R) {
+            push @sdiffs, [ 'c', $ra_L->[$L++], $ra_R->[$R++] ];
+        }
+        while ($L < $next_L) {
+            push @sdiffs, [ '-', $ra_L->[$L++], "" ];
+        }
+        while ($R < $next_R) {
+            push @sdiffs, [ '+', "", $ra_R->[$R++] ];
+        }
+        push @sdiffs, [ 'u', $ra_L->[$L++], $ra_R->[$R++] ] unless $at_end;
+    }
+
+    print "<- sdiff_lines()\n" if $opt_v > 2;
+    return @sdiffs;
+} # 1}}}
+sub lcs_in_band {                            # {{{1
+    my ($ra_positions, # in  for each line in L, its positions in R (descending)
+        $below       , # in  ignore positions less    than line number - $below
+        $above       , # in  ignore positions greater than line number + $above
+       ) = @_;
+    # Hunt-Szymanski algorithm, as in Algorithm::Diff, limited to matches near
+    # the diagonal.  Returns the length of the common subsequence and its last
+    # match as a linked list of [ previous match, index in L, index in R ].
+
+    my @thresh = ();  # $thresh[$k] = lowest position in R which ends a common
+                      #               subsequence of length $k + 1
+    my @links  = ();  # $links[$k]  = the match at that position
+    foreach my $i (0 .. $#{$ra_positions}) {
+        my $ra_pos = $ra_positions->[$i];
+        my $min    = $i - $below;
+        my $max    = $i + $above;
+
+        # binary search for the first position <= $max
+        my ($start, $end) = (0, scalar @{$ra_pos});
+        while ($start < $end) {
+            my $mid = ($start + $end) >> 1;
+            if ($ra_pos->[$mid] > $max) { $start = $mid + 1; }
+            else                        { $end   = $mid;     }
+        }
+
+        my $k = scalar @thresh;
+        foreach my $p ($start .. $#{$ra_pos}) {
+            my $j = $ra_pos->[$p];
+            last if $j < $min;
+            # Find the lowest $k with $thresh[$k] >= $j.  It can't be higher
+            # than the previous one and is usually close to it, so step down
+            # with increasing strides then do a binary search.
+            if ($k and $thresh[$k-1] >= $j) {
+                my $stride = 1;
+                my $low    = $k - 2;
+                --$k;
+                while ($low >= 0 and $thresh[$low] >= $j) {
+                    $k       = $low;
+                    $stride *= 2;
+                    $low    -= $stride;
+                }
+                $low = -1 if $low < -1;
+                while ($k - $low > 1) {
+                    my $mid = ($k + $low) >> 1;
+                    if ($thresh[$mid] >= $j) { $k   = $mid; }
+                    else                     { $low = $mid; }
+                }
+            }
+            next if $k < scalar @thresh and $thresh[$k] == $j;
+            $thresh[$k] = $j;
+            $links[$k]  = [ $k ? $links[$k-1] : undef, $i, $j ];
+        }
+    }
+    return (scalar @thresh, $links[-1]);
+} # 1}}}
 sub array_diff {                             # {{{1
     my ($file          , # in  only used for error reporting
         $ra_lines_L    , # in  array of lines in Left  file (no blank lines)
@@ -14456,7 +14590,7 @@ sub array_diff {                             # {{{1
     eval {
         local $SIG{ALRM} = sub { die "alarm\n" };
         alarm $opt_diff_timeout;
-        @sdiffs = sdiff($ra_lines_L, $ra_lines_R);
+        @sdiffs = sdiff_lines($ra_lines_L, $ra_lines_R);
         alarm 0;
     };
     if ($@) {

@@ -1292,6 +1292,49 @@ SKIP: {
     }
 }
 
+# Files with thousands of identical lines used to exceed --diff-timeout,
+# which ended the run without results.
+{
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my %ends = (before => ['int a;', 'int b;'], after => ['int c;', 'int d;', 'int e;']);
+    for my $side (sort keys %ends) {
+        my ($first, @last) = @{$ends{$side}};
+        open my $fh, '>', "$dir/$side.c" or die "Cannot write $side.c: $!";
+        print {$fh} join("\n", $first, ('/* note */', '}') x 6000, @last), "\n";
+        close $fh;
+    }
+    my $csv = cloc_output('--hide-rate', '--diff', '--csv', "$dir/before.c", "$dir/after.c");
+    # columns are same, modified, added, removed for files, blank, comment, code
+    like($csv, qr/^C, 0, 1, 0, 0, 0, 0, 0, 0, 6000, 0, 0, 0, 6000, 2, 1, 0,/m,
+         '--diff handles files with many identical lines');
+}
+
+# Few distinct lines and many changes, with lines removed from the first half
+# and added to the second so that equal lines are far apart.  The expected
+# counts are from Algorithm::Diff::sdiff().
+{
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my $seed = 1;
+    my $random = sub { $seed = ($seed * 1103 + 12345) % 65536; return int($seed / 7) % $_[0]; };
+    my (@before, @after);
+    foreach (1 .. 2000) {
+        my $line = 'v' . $random->(40) . ';';
+        push @before, $line;
+        next if $_ <= 1000 and $random->(10) == 0;
+        push @after, $random->(20) == 0 ? 'v' . $random->(40) . ';' : $line;
+        push @after, 'v' . $random->(40) . ';' if $_ > 1000 and $random->(10) == 0;
+    }
+    my %lines = (before => \@before, after => \@after);
+    for my $side (sort keys %lines) {
+        open my $fh, '>', "$dir/$side.c" or die "Cannot write $side.c: $!";
+        print {$fh} join("\n", @{$lines{$side}}), "\n";
+        close $fh;
+    }
+    my $csv = cloc_output('--hide-rate', '--diff', '--csv', "$dir/before.c", "$dir/after.c");
+    like($csv, qr/^C, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1785, 102, 113, 113,/m,
+         '--diff finds the longest common subsequence');
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
