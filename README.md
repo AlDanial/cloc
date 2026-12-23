@@ -653,8 +653,8 @@ Usage: cloc [options] <file(s)/dir(s)/git hash(es)> | <set 1> <set 2> | <report 
    --diff-timeout <N>        Ignore files which take more than <N> seconds
                              to process.  Default is 10 seconds.  Setting <N>
                              to 0 allows unlimited time.  (Large files with many
-                             repeated lines can cause Algorithm::Diff::sdiff()
-                             to take hours.) See also --timeout.
+                             repeated lines and many differences can take
+                             a long time.)  See also --timeout.
    --docstring-as-code       cloc considers docstrings to be comments, but this is
                              not always correct as docstrings represent regular
                              strings when they appear on the right hand side of an
