@@ -11616,11 +11616,12 @@ sub set_constants {                          # {{{1
                                 [ 'remove_matches'      , '^\s*$'  ],
                             ],
     'PHP'                => [
-                                [ 'remove_matches'      , '^\s*#'  ],
+                                # '#[' starts an attribute (PHP 8), not a comment
+                                [ 'remove_matches'      , '^\s*#(?!\[)' ],
                                 [ 'rm_comments_in_strings', '"', '/*', '*/' ],
                                 [ 'rm_comments_in_strings', '"', '//', '' ],
                                 [ 'call_regexp_common'  , 'C++'    ],
-                                [ 'remove_inline'       , '#.*$'   ],
+                                [ 'remove_inline'       , '#(?!\[).*$' ],
                             ],
     'QML'                => [
                                 [ 'rm_comments_in_strings', '"', '/*', '*/' ],
