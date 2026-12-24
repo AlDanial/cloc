@@ -3888,7 +3888,7 @@ sub xml_yaml_or_json_header {                # {{{1
         }
         if ($opt_report_file) {
             my $Fname = $opt_report_file;
-            $Fname =~ s{\\}{\\\\}g if $ON_WINDOWS;
+            $Fname =~ s{\\}{\\\\}g if $ON_WINDOWS or $opt_json;
             if ($opt_sum_reports) {
                 if ($by_file) {
                     $header .= "$C\n  ${Q}report_file${Q}        : ${Q}$Fname.file${Q}"
@@ -3984,6 +3984,7 @@ sub diff_json_report {                       # {{{1
             # JSON does not allow protected double quotes in keys, so
             # use 0x2b as count reports do
             (my $name = rm_leading_tempdir($F_or_L, \%TEMP_DIR)) =~ s/"/0x2b/g;
+            $name =~ s/\\/\\\\/g unless $ON_WINDOWS;
             push @results, "  \"$name\" : {";
             foreach my $k (keys %{$rhhh_count->{$F_or_L}}) {
                 next if $k eq "lang"; # present only in those cases
@@ -4919,6 +4920,8 @@ sub generate_report {                        # {{{1
             } elsif ($out_style eq "json")  {
                 # JSON does not allow protected double quotes in keys
                 $clean_lang_or_file =~ s/"/0x2b/g;
+                # on Windows rm_leading_tempdir() has doubled them already
+                $clean_lang_or_file =~ s/\\/\\\\/g unless $ON_WINDOWS;
             } elsif ($out_style ne "txt")  {
                 # text output is allowed to keep its quotes as they are
                 $clean_lang_or_file =~ s/'/\\'/g;
@@ -16334,6 +16337,8 @@ sub load_json {                              # {{{1
     foreach (split /\n/, $json_string) {
         if (/^{?"(.*?)"/) {
             $heading = $1;
+            # --fmt prints this name, so undo the JSON escaping
+            $heading =~ s/\\\\/\\/g unless $ON_WINDOWS;
         } else {
             if (/^\s+"(.*?)"\s*:\s+(\d+(\.\d+)?)\b/) {
                 # numeric value

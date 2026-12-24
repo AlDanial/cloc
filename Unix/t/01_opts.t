@@ -1252,6 +1252,27 @@ SKIP: {
          "--diff --csv: a file name with a comma is quoted");
 }
 
+# A backslash in a file name has to be escaped for JSON to stay valid,
+# and --fmt, which reads that JSON back, has to print it once.
+SKIP: {
+    skip "needs POSIX file names", 3 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $side ('a', 'b') {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        open my $fh, '>', "$dir/$side/w\\x.c" or die "Cannot write: $!";
+        print {$fh} "int $side;\n";
+        close $fh;
+    }
+    my $json = cloc_output('--by-file', '--json', "$dir/a");
+    like($json, qr/"[^"\n]*w\\\\x\.c" :\{/,
+         "--json: a backslash in a file name is escaped");
+    $json = cloc_output('--diff', '--by-file', '--json', "$dir/a", "$dir/b");
+    like($json, qr/"[^"\n]*w\\\\x\.c" : \{/,
+         "--diff --json: a backslash in a file name is escaped");
+    my $txt = cloc_output('--fmt=3', "$dir/a");
+    like($txt, qr/a\/w\\x\.c /, "--fmt prints a backslash in a file name once");
+}
+
 # --use-sloccount must not give a shell a file name to parse.  Stand-ins
 # for the SLOCCount programs are enough to reach that code.
 SKIP: {
