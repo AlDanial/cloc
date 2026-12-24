@@ -1226,6 +1226,71 @@ SKIP: {
          "--diff --yaml: a single quote in a file name becomes 0x27");
 }
 
+# CSV reports quote a file name that would otherwise split into two
+# columns, as RFC 4180 does.
+SKIP: {
+    skip "needs POSIX file names", 4 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $side ('a', 'b') {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        foreach my $name ('x,y.c', 'say "hi".c', 'xx;y.c') {
+            open my $fh, '>', "$dir/$side/$name" or die "Cannot write $name: $!";
+            print {$fh} "int $side;\n", "int c;\n" x length $name;
+            close $fh;
+        }
+    }
+    my $csv = cloc_output('--by-file', '--csv', "$dir/a");
+    like($csv, qr/^C,"[^"\n]*x,y\.c",0,0,6$/m,
+         "--csv: a file name with a comma is quoted");
+    like($csv, qr/^C,"[^"\n]*say ""hi""\.c",0,0,11$/m,
+         "--csv: quotes in a file name are doubled");
+    $csv = cloc_output('--by-file', '--csv-delimiter=;', "$dir/a");
+    like($csv, qr/^C;"[^"\n]*x;y\.c";0;0;7$/m,
+         "--csv-delimiter: a file name with the delimiter is quoted");
+    $csv = cloc_output('--diff', '--by-file', '--csv', "$dir/a", "$dir/b");
+    like($csv, qr/^"[^"\n]*x,y\.c", /m,
+         "--diff --csv: a file name with a comma is quoted");
+}
+
+# A backslash in a file name has to be escaped for JSON to stay valid,
+# and --fmt, which reads that JSON back, has to print it once.
+SKIP: {
+    skip "needs POSIX file names", 3 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $side ('a', 'b') {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        open my $fh, '>', "$dir/$side/w\\x.c" or die "Cannot write: $!";
+        print {$fh} "int $side;\n";
+        close $fh;
+    }
+    my $json = cloc_output('--by-file', '--json', "$dir/a");
+    like($json, qr/"[^"\n]*w\\\\x\.c" :\{/,
+         "--json: a backslash in a file name is escaped");
+    $json = cloc_output('--diff', '--by-file', '--json', "$dir/a", "$dir/b");
+    like($json, qr/"[^"\n]*w\\\\x\.c" : \{/,
+         "--diff --json: a backslash in a file name is escaped");
+    my $txt = cloc_output('--fmt=3', "$dir/a");
+    like($txt, qr/a\/w\\x\.c /, "--fmt prints a backslash in a file name once");
+}
+
+# The list of ignored files needs the same care with file names.
+SKIP: {
+    skip "needs POSIX file names", 2 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $name ('w\\x.zzz', 'x,y.zzz') {
+        open my $fh, '>', "$dir/$name" or die "Cannot write $name: $!";
+        print {$fh} "a\n";
+        close $fh;
+    }
+    cloc_output("--ignored=$dir/ignored.json", '--json', $dir);
+    my $json = do { local (@ARGV, $/) = "$dir/ignored.json"; <> };
+    like($json, qr/w\\\\x\.zzz"/, "--ignored --json: a backslash is escaped");
+    cloc_output("--ignored=$dir/ignored.csv", '--csv', $dir);
+    my $csv = do { local (@ARGV, $/) = "$dir/ignored.csv"; <> };
+    like($csv, qr/^"[^"\n]*x,y\.zzz",/m,
+         "--ignored --csv: a file name with a comma is quoted");
+}
+
 # --use-sloccount must not give a shell a file name to parse.  Stand-ins
 # for the SLOCCount programs are enough to reach that code.
 SKIP: {

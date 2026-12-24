@@ -3888,7 +3888,7 @@ sub xml_yaml_or_json_header {                # {{{1
         }
         if ($opt_report_file) {
             my $Fname = $opt_report_file;
-            $Fname =~ s{\\}{\\\\}g if $ON_WINDOWS;
+            $Fname =~ s{\\}{\\\\}g if $ON_WINDOWS or $opt_json;
             if ($opt_sum_reports) {
                 if ($by_file) {
                     $header .= "$C\n  ${Q}report_file${Q}        : ${Q}$Fname.file${Q}"
@@ -3984,6 +3984,7 @@ sub diff_json_report {                       # {{{1
             # JSON does not allow protected double quotes in keys, so
             # use 0x2b as count reports do
             (my $name = rm_leading_tempdir($F_or_L, \%TEMP_DIR)) =~ s/"/0x2b/g;
+            $name =~ s/\\/\\\\/g unless $ON_WINDOWS;
             push @results, "  \"$name\" : {";
             foreach my $k (keys %{$rhhh_count->{$F_or_L}}) {
                 next if $k eq "lang"; # present only in those cases
@@ -4215,7 +4216,9 @@ sub diff_csv_report {                        # {{{1
     }
     foreach my $lang_or_file (diff_report_order_by_code($rhhh_count)) {
         if ($BY_FILE) {
-            $line = rm_leading_tempdir($lang_or_file, \%TEMP_DIR) . "$DELIM ";
+            my $name = rm_leading_tempdir($lang_or_file, \%TEMP_DIR);
+            $name = csv_field($name, $DELIM) unless $opt_md;
+            $line = "$name$DELIM ";
         } else {
             $line = $lang_or_file . "${DELIM} ";
         }
@@ -4258,6 +4261,13 @@ sub diff_csv_report {                        # {{{1
 
     print "<- diff_csv_report\n" if $opt_v > 2;
     return @results;
+} # 1}}}
+sub csv_field {                              # {{{1
+    # Quote a CSV field as RFC 4180 does, only when it needs it.
+    my ($field, $delim) = @_;
+    return $field unless $field =~ /["\r\n]/ or index($field, $delim) >= 0;
+    $field =~ s/"/""/g;
+    return "\"$field\"";
 } # 1}}}
 sub rm_leading_tempdir {                     # {{{1
     my ($in_file, $rh_temp_dirs, ) = @_;
@@ -4910,6 +4920,8 @@ sub generate_report {                        # {{{1
             } elsif ($out_style eq "json")  {
                 # JSON does not allow protected double quotes in keys
                 $clean_lang_or_file =~ s/"/0x2b/g;
+                # on Windows rm_leading_tempdir() has doubled them already
+                $clean_lang_or_file =~ s/\\/\\\\/g unless $ON_WINDOWS;
             } elsif ($out_style ne "txt")  {
                 # text output is allowed to keep its quotes as they are
                 $clean_lang_or_file =~ s/'/\\'/g;
@@ -5023,7 +5035,8 @@ sub generate_report {                        # {{{1
             if ($out_style eq "csv") {
                 if ($BY_FILE) {
                     $first_column = $rhh_count->{$lang_or_file}{'lang'};
-                    $clean_name   = rm_leading_tempdir($lang_or_file, \%TEMP_DIR);
+                    $clean_name   = csv_field(
+                        rm_leading_tempdir($lang_or_file, \%TEMP_DIR), $DELIM);
                 } else {
                     $first_column = $rhh_count->{$lang_or_file}{'nFiles'};
                 }
@@ -7560,13 +7573,14 @@ sub write_file {                             # {{{1
                         sprintf "\"%s\":\"%s\"", $rh_options->{'columns'}[$i], $entries[$i];
                 }
                 if ($opt_json) {
-                    # JSON can't literal '\x' in filenames, #575
-                    $pairs[0] =~ s/\\x//g;
+                    # JSON needs a backslash in a file name escaped, #575
+                    $pairs[0] =~ s/\\/\\\\/g;
                     push @json_lines, join(", ", @pairs );
                 } else {
                     push @prt_lines, "- {", join(", ", @pairs) . "}\n";
                 }
             } elsif ($opt_csv) {
+                $entries[0] = csv_field($entries[0], ",");
                 push @prt_lines, join(",", @entries) . "\n";
             } elsif ($opt_md) {
                 push @prt_lines, join("|", @entries) . "\n";
@@ -16324,6 +16338,8 @@ sub load_json {                              # {{{1
     foreach (split /\n/, $json_string) {
         if (/^{?"(.*?)"/) {
             $heading = $1;
+            # --fmt prints this name, so undo the JSON escaping
+            $heading =~ s/\\\\/\\/g unless $ON_WINDOWS;
         } else {
             if (/^\s+"(.*?)"\s*:\s+(\d+(\.\d+)?)\b/) {
                 # numeric value
