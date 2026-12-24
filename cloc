@@ -4215,7 +4215,9 @@ sub diff_csv_report {                        # {{{1
     }
     foreach my $lang_or_file (diff_report_order_by_code($rhhh_count)) {
         if ($BY_FILE) {
-            $line = rm_leading_tempdir($lang_or_file, \%TEMP_DIR) . "$DELIM ";
+            my $name = rm_leading_tempdir($lang_or_file, \%TEMP_DIR);
+            $name = csv_field($name, $DELIM) unless $opt_md;
+            $line = "$name$DELIM ";
         } else {
             $line = $lang_or_file . "${DELIM} ";
         }
@@ -4258,6 +4260,13 @@ sub diff_csv_report {                        # {{{1
 
     print "<- diff_csv_report\n" if $opt_v > 2;
     return @results;
+} # 1}}}
+sub csv_field {                              # {{{1
+    # Quote a CSV field as RFC 4180 does, only when it needs it.
+    my ($field, $delim) = @_;
+    return $field unless $field =~ /["\r\n]/ or index($field, $delim) >= 0;
+    $field =~ s/"/""/g;
+    return "\"$field\"";
 } # 1}}}
 sub rm_leading_tempdir {                     # {{{1
     my ($in_file, $rh_temp_dirs, ) = @_;
@@ -5023,7 +5032,8 @@ sub generate_report {                        # {{{1
             if ($out_style eq "csv") {
                 if ($BY_FILE) {
                     $first_column = $rhh_count->{$lang_or_file}{'lang'};
-                    $clean_name   = rm_leading_tempdir($lang_or_file, \%TEMP_DIR);
+                    $clean_name   = csv_field(
+                        rm_leading_tempdir($lang_or_file, \%TEMP_DIR), $DELIM);
                 } else {
                     $first_column = $rhh_count->{$lang_or_file}{'nFiles'};
                 }
