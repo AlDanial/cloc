@@ -7573,13 +7573,14 @@ sub write_file {                             # {{{1
                         sprintf "\"%s\":\"%s\"", $rh_options->{'columns'}[$i], $entries[$i];
                 }
                 if ($opt_json) {
-                    # JSON can't literal '\x' in filenames, #575
-                    $pairs[0] =~ s/\\x//g;
+                    # JSON needs a backslash in a file name escaped, #575
+                    $pairs[0] =~ s/\\/\\\\/g;
                     push @json_lines, join(", ", @pairs );
                 } else {
                     push @prt_lines, "- {", join(", ", @pairs) . "}\n";
                 }
             } elsif ($opt_csv) {
+                $entries[0] = csv_field($entries[0], ",");
                 push @prt_lines, join(",", @entries) . "\n";
             } elsif ($opt_md) {
                 push @prt_lines, join("|", @entries) . "\n";

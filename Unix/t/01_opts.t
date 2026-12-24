@@ -1273,6 +1273,24 @@ SKIP: {
     like($txt, qr/a\/w\\x\.c /, "--fmt prints a backslash in a file name once");
 }
 
+# The list of ignored files needs the same care with file names.
+SKIP: {
+    skip "needs POSIX file names", 2 if $ON_WINDOWS;
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    foreach my $name ('w\\x.zzz', 'x,y.zzz') {
+        open my $fh, '>', "$dir/$name" or die "Cannot write $name: $!";
+        print {$fh} "a\n";
+        close $fh;
+    }
+    cloc_output("--ignored=$dir/ignored.json", '--json', $dir);
+    my $json = do { local (@ARGV, $/) = "$dir/ignored.json"; <> };
+    like($json, qr/w\\\\x\.zzz"/, "--ignored --json: a backslash is escaped");
+    cloc_output("--ignored=$dir/ignored.csv", '--csv', $dir);
+    my $csv = do { local (@ARGV, $/) = "$dir/ignored.csv"; <> };
+    like($csv, qr/^"[^"\n]*x,y\.zzz",/m,
+         "--ignored --csv: a file name with a comma is quoted");
+}
+
 # --use-sloccount must not give a shell a file name to parse.  Stand-ins
 # for the SLOCCount programs are enough to reach that code.
 SKIP: {
