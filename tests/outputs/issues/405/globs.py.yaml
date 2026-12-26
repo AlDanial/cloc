@@ -12,10 +12,10 @@ header :
 'Python' :
   nFiles: 1
   blank: 2
-  comment: 7
-  code: 7
+  comment: 6
+  code: 8
 SUM: 
   blank: 2
-  comment: 7
-  code: 7
+  comment: 6
+  code: 8
   nFiles: 1

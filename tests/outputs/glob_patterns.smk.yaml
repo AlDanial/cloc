@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00708913803100586
+  n_files            : 1
+  n_lines            : 9
+  files_per_second   : 141.060873074595
+  lines_per_second   : 1269.54785767135
+  report_file        : glob_patterns.smk.yaml
+'Snakemake' :
+  nFiles: 1
+  blank: 1
+  comment: 2
+  code: 6
+SUM: 
+  blank: 1
+  comment: 2
+  code: 6
+  nFiles: 1
