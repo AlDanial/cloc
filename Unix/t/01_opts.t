@@ -1226,6 +1226,16 @@ SKIP: {
          "--diff --yaml: a single quote in a file name becomes 0x27");
 }
 
+# cloc must be able to read the language definitions it writes.
+{
+    my $defs = "$work_dir/written_lang_def.txt";
+    cloc_output("--write-lang-def=$defs");
+    my $csv = cloc_output("--force-lang-def=$defs", '--csv', '../tests/inputs/hi.py');
+    unlink $defs unless $Verbose;
+    like($csv, qr/^1,Python,4,11,2$/m,
+         "--force-lang-def reads the output of --write-lang-def");
+}
+
 # --use-sloccount must not give a shell a file name to parse.  Stand-ins
 # for the SLOCCount programs are enough to reach that code.
 SKIP: {

@@ -10065,7 +10065,6 @@ sub set_constants {                          # {{{1
             'um'          => 'Umka'                  ,
             'uss'         => 'USS'                   ,
             'uxml'        => 'UXML'                  ,
-            'udev rules'  => 'udev rules'            ,
             'ui'          => 'XML-Qt-GTK/Glade'      ,
             'glade'       => 'Glade'                 ,
             'vala'        => 'Vala'                  ,
