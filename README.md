@@ -192,7 +192,7 @@ cloc](https://github.com/AlDanial/cloc#regexp_common)) and so is
 quite portable. cloc is known to run on many flavors of Linux, FreeBSD,
 NetBSD, OpenBSD, macOS, AIX, HP-UX, Solaris, IRIX, z/OS, and Windows.
 (To run the Perl source version of cloc on Windows one needs
-[ActiveState Perl](http://www.activestate.com/activeperl) 5.6.1 or
+[ActiveState Perl](https://www.activestate.com/products/perl/) 5.6.1 or
 higher, [Strawberry Perl](http://strawberryperl.com/),
 Windows Subsystem for Linux,
 [Cygwin](http://www.cygwin.com/),
@@ -221,7 +221,8 @@ Sean M. Burke's Perl module
 and Tye McQueen's Perl module
 [Algorithm::Diff](http://search.cpan.org/%7Etyemq/Algorithm-Diff-1.1902/lib/Algorithm/Diff.pm).
 Language scale factors were derived from Mayes Consulting, LLC web site
-http://softwareestimator.com/IndustryData2.htm.
+http://softwareestimator.com/IndustryData2.htm
+([archived copy](https://web.archive.org/web/20131208160827/http://softwareestimator.com/IndustryData2.htm)).
 
 New releases nominally appear every six months.
 
@@ -346,7 +347,7 @@ If cloc does not suit your needs here are other freely available counters to con
 *   [SLOCCount](http://www.dwheeler.com/sloccount/)
 *   [Sonar](http://www.sonarsource.org/)
 *   [tokei](https://github.com/Aaronepower/tokei/)
-*   [Unified Code Count](http://csse.usc.edu/ucc_new/wordpress/)
+*   [Unified Code Count](https://boehmcsse.org/tools/ucc/)
 
 The [LineJudge](https://github.com/loc-conformance/linejudge) project
 [compares](https://loc-conformance.github.io/linejudge/)
@@ -355,7 +356,7 @@ embedded in string literals and templates.
 
 Other references:
 
-*   QSM's [directory](http://www.qsm.com/CodeCounters.html) of code counting tools.
+*   QSM's [directory](https://web.archive.org/web/20160508182643/http://www.qsm.com/CodeCounters.html) of code counting tools.
 *   The [Wikipedia entry](http://en.wikipedia.org/wiki/Source_lines_of_code) for source code line counts.
 
 # Regexp::Common, Digest::MD5, Win32::Autoglob, Algorithm::Diff
@@ -391,7 +392,7 @@ and Digest::MD5 installed locally.
 
 #### Create your own executable
 The most robust option for creating a Windows executable of
-cloc is to use [ActiveState's Perl Development Kit](http://www.activestate.com/perl-dev-kit).
+cloc is to use [ActiveState's Perl Development Kit](https://web.archive.org/web/20151226041527/http://www.activestate.com/perl-dev-kit).
 It includes a utility, `perlapp`, which can build stand-alone
 Windows, Mac, and Linux binaries of Perl source code.
 
@@ -2846,11 +2847,6 @@ make               5   127     173   464   764
 Markdown           2    30       0    39    69
 ```
 
-Other examples:
-* Count code from a specific branch of a web-hosted
-git repository and send the results as a .csv email attachment:
-https://github.com/dannyloweatx/checkmarx
-
 
 ## git and UTF8 pathnames
 
@@ -3258,10 +3254,11 @@ provided the
 [Serbo-Croatian](http://science.webhostinggeeks.com/cloc)
 translation.
 
+<!--- broken link
 Gill Ajoft of [Ajoft Software](http://www.ajoft.com)
 provided the
 [Bulgarian](http://www.ajoft.com/wpaper/aj-cloc.html)
-translation.
+translation. --->
 
 The
 [Knowledge Team](http://newknowledgez.com/)
@@ -3293,10 +3290,11 @@ Natalie Harmann provided the
 [Belarussian](http://www.besteonderdelen.nl/blog/?p=5426)
 translation.
 
+<!--- broken link
 Nithyal at [Healthcare Administration Portal](http://healthcareadministrationdegree.co/)
 provided the
 [Tamil](http://healthcareadministrationdegree.co/socialwork/aldanial-cloc/)
-translation.
+translation. --->
 
 Patricia Motosan
 provided the
