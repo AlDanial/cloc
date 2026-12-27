@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00774002075195312
+  n_files            : 1
+  n_lines            : 30
+  files_per_second   : 129.198620009857
+  lines_per_second   : 3875.95860029571
+  report_file        : ../tests/outputs/Duckling.dk.yaml
+'Duckling' :
+  nFiles: 1
+  blank: 5
+  comment: 8
+  code: 17
+SUM: 
+  blank: 5
+  comment: 8
+  code: 17
+  nFiles: 1

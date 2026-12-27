@@ -1,0 +1,30 @@
+import core.builtins.*;
+
+#{
+	A single kind of item
+	kept in stock.
+#}
+class Item {
+	name: str = "";
+	count: i64 = 0; # units on hand
+}
+
+# Returns the number of units to order.
+fun missing(count: i64, target: i64) -> i64 = {
+	if (count >= target) {
+		return 0;
+	}
+	return target - count;
+}
+
+fun main() -> i64 = {
+	var item = Item("bolt", 120);
+
+	#debug{
+	item.count = 0;
+	#debug}
+
+	print(f"Item #{item.name}\n");
+	print(f"Missing: {missing(item.count, 200)}\n"); #{ 80 #}
+	return 0;
+}
