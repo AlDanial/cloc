@@ -155,6 +155,11 @@ my @Tests = (
                     'args' => '../tests/inputs/master.blade.php',
                 },
                 {
+                    'name' => 'Blood',
+                    'ref'  => '../tests/outputs/Blood.blood.yaml',
+                    'args' => '../tests/inputs/Blood.blood',
+                },
+                {
                     'name' => 'Blueprint',
                     'ref'  => '../tests/outputs/window.blp.yaml',
                     'args' => '../tests/inputs/window.blp',

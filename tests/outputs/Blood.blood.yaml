@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header :
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.0161819458007812
+  n_files            : 1
+  n_lines            : 14
+  files_per_second   : 61.7972654408298
+  lines_per_second   : 865.161716171617
+  report_file        : tests/outputs/Blood.blood.yaml
+'Blood' :
+  nFiles: 1
+  blank: 2
+  comment: 4
+  code: 8
+SUM:
+  blank: 2
+  comment: 4
+  code: 8
+  nFiles: 1
