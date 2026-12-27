@@ -415,6 +415,16 @@ my @Tests = (
                     'args' => '../tests/inputs/drools.drl',
                 },
                 {
+                    'name' => 'Duckling',
+                    'ref'  => '../tests/outputs/Duckling.dk.yaml',
+                    'args' => '../tests/inputs/Duckling.dk',
+                },
+                {
+                    'name' => 'Duckling Script',
+                    'ref'  => '../tests/outputs/Duckling.dks.yaml',
+                    'args' => '../tests/inputs/Duckling.dks',
+                },
+                {
                     'name' => 'ECPP',
                     'ref'  => '../tests/outputs/comp.ecpp.yaml',
                     'args' => '../tests/inputs/comp.ecpp',

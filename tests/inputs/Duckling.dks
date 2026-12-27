@@ -1,0 +1,19 @@
+var stock: i64 = 3;
+var target: i64 = 10; # full shelf
+
+#{
+	Adds units until
+	the shelf is full.
+#}
+fun restock() = {
+	while (stock < target) {
+		stock += 1;
+	}
+}
+
+# Skip the work if there is nothing to add.
+if (stock < target) {
+	restock();
+}
+
+print(f"Shelf #{stock}\n"); #{ 10 #}
