@@ -1292,6 +1292,13 @@ SKIP: {
     }
 }
 
+# CSV SUM must keep the same scale / equivalent order as the header.
+for my $mode ('', '--by-file') {
+    my $csv = qx{$cloc --quiet --hide-rate --csv --3 $mode ../tests/inputs/hello.C};
+    my ($sum) = grep { /^(?:SUM,|\d+,SUM,)/ } split /\n/, $csv;
+    like($sum // '', qr/,1\.51,9\.06$/, "CSV --3 $mode: SUM scale precedes equivalent");
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
