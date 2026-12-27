@@ -5178,8 +5178,8 @@ sub generate_report {                        # {{{1
         }
         push @entries, $sum_lines if $opt_total;
         if ($opt_3) {
+            push @entries, $avg_scale;
             push @entries, $sum_scaled;
-            push @entries, $avg_scale ;
         }
         my $separator = defined $opt_csv_delimiter ? $opt_csv_delimiter : ",";
         push @results, join($separator, @entries);
