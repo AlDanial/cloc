@@ -9289,6 +9289,7 @@ sub set_constants {                          # {{{1
             'BTM'         => 'DOS Batch'             ,
             'blade'       => 'Blade'                 ,
             'blade.php'   => 'Blade'                 ,
+            'blood'       => 'Blood'                 ,
             'blyx'        => 'Blyx'                  ,
             'b'           => 'Brainfuck'             ,
             'bel'         => 'Beluga'                ,
@@ -10506,6 +10507,10 @@ sub set_constants {                          # {{{1
     'Blade'              => [
                                 [ 'remove_between_general', '{{--', '--}}' ],
                                 [ 'remove_html_comments',                  ],
+                            ],
+    'Blood'              => [
+                                [ 'remove_matches'      , '^\s*//'  ],
+                                [ 'remove_inline'       , '//.*$'   ],
                             ],
     'Blueprint'          => [
                                 [ 'remove_matches'      , '^\s*//'  ],
@@ -12531,6 +12536,7 @@ sub set_constants {                          # {{{1
     'Beluga'                       =>   5.00,
     'Blade'                        =>   2.00,
     'bliss'                        =>   0.75,
+    'Blood'                        =>   1.00,
     'Blueprint'                    =>   2.50,
     'Blyx'                         =>   1.50,
     'bmsgen'                       =>   2.22,

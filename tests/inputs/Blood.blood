@@ -1,0 +1,14 @@
+// Blood: https://blood-lang.org/
+
+/// Return a greeting.
+fn greeting() -> str {
+    // Comment inside a function.
+    let url = "https://blood-lang.org/" // Inline comment.
+    let markers = "/* not a block comment */"
+    "Hello, Blood!"
+}
+
+// A separate test.
+test "greeting" {
+    assert greeting() == "Hello, Blood!" // Another inline comment.
+}
