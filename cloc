@@ -4230,12 +4230,18 @@ sub diff_csv_report {                        # {{{1
                   }
               }
           }
+          # Preserve the existing code-only denominator for method 't' in diff reports.
+          my $method = $opt_by_percent eq 't' ? 'c' : $opt_by_percent;
+          my %denominator;
+          foreach my $symbol (qw(same modified added removed)) {
+              $denominator{$symbol} = compute_denominator($method,
+                  map { $rhhh_count->{$lang_or_file}{$_}{$symbol} // 0 } qw(code comment blank));
+          }
           foreach my $item (qw(blank comment code)) {
               foreach my $symbol (qw(same modified added removed)) {
                   if (defined $rhhh_count->{$lang_or_file}{$item}{$symbol} and
-                      defined $rhhh_count->{$lang_or_file}{'code'}{$symbol} and
-                      $rhhh_count->{$lang_or_file}{'code'}{$symbol} > 0) {
-                      $line .= sprintf("%.2f", $rhhh_count->{$lang_or_file}{$item}{$symbol} / $rhhh_count->{$lang_or_file}{'code'}{$symbol} * 100).${DELIM};
+                      $denominator{$symbol} > 0) {
+                      $line .= sprintf("%.2f", $rhhh_count->{$lang_or_file}{$item}{$symbol} / $denominator{$symbol} * 100).${DELIM};
                   } else {
                       $line .= "0.00${DELIM} ";
                   }
