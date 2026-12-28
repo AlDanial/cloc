@@ -1292,6 +1292,37 @@ SKIP: {
     }
 }
 
+# CSV and Markdown diff percentages use the selected denominator for
+# each status. The added lines below are two blanks, one comment, and one code.
+{
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    for my $side (qw(before after)) {
+        mkdir "$dir/$side" or die "Cannot make $dir/$side: $!";
+        open my $fh, '>', "$dir/$side/demo.py" or die "Cannot write demo.py: $!";
+        print {$fh} "x = 0\n";
+        print {$fh} "\n\n# comment\ny = 1\n" if $side eq 'after';
+        close $fh or die "Cannot close demo.py: $!";
+    }
+    my @cases = (
+        ['c',   '200.00', '100.00', '100.00'],
+        ['cm',  '100.00',  '50.00',  '50.00'],
+        ['cb',   '66.67',  '33.33',  '33.33'],
+        ['cmb',  '50.00',  '25.00',  '25.00'],
+    );
+    for my $format (qw(csv md)) {
+        my $delimiter = $format eq 'csv' ? ',' : '|';
+        for my $case (@cases) {
+            my ($method, @expected) = @$case;
+            my $report = cloc_output('--diff', "--$format", "--by-percent=$method",
+                                     "$dir/before", "$dir/after");
+            my ($row) = $report =~ /^(Python\Q$delimiter\E.*)$/m;
+            my @fields = split /\s*\Q$delimiter\E\s*/, ($row // '');
+            is_deeply([@fields[7, 11, 15]], \@expected,
+                      "--diff --$format --by-percent=$method: added line percentages");
+        }
+    }
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
