@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00696492195129395
+  n_files            : 1
+  n_lines            : 17
+  files_per_second   : 143.576626844213
+  lines_per_second   : 2440.80265635162
+  report_file        : glob_patterns.py.yaml
+'Python' :
+  nFiles: 1
+  blank: 5
+  comment: 5
+  code: 7
+SUM: 
+  blank: 5
+  comment: 5
+  code: 7
+  nFiles: 1

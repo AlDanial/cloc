@@ -1213,6 +1213,11 @@ my @Tests = (
                     'args' => '../tests/inputs/hi.py',
                 },
                 {
+                    'name' => 'Python (glob patterns)',
+                    'ref'  => '../tests/outputs/glob_patterns.py.yaml',
+                    'args' => '../tests/inputs/glob_patterns.py',
+                },
+                {
                     'name' => 'Python wheel file',
                     'ref'  => '../tests/outputs/test-1.0-py2.py3-none-win32.whl.yaml',
                     'args' => '../tests/inputs/test-1.0-py2.py3-none-win32.whl',
@@ -1353,6 +1358,11 @@ my @Tests = (
                     'args' => '../tests/inputs/build.bzl',
                 },
                 {
+                    'name' => 'Starlark (glob patterns)',
+                    'ref'  => '../tests/outputs/glob_patterns.bzl.yaml',
+                    'args' => '../tests/inputs/glob_patterns.bzl',
+                },
+                {
                     'name' => 'Slim',
                     'ref'  => '../tests/outputs/Slim.html.slim.yaml',
                     'args' => '../tests/inputs/Slim.html.slim',
@@ -1376,6 +1386,11 @@ my @Tests = (
                     'name' => 'Snakemake',
                     'ref'  => '../tests/outputs/Snakefile.yaml',
                     'args' => '../tests/inputs/Snakefile',
+                },
+                {
+                    'name' => 'Snakemake (glob patterns)',
+                    'ref'  => '../tests/outputs/glob_patterns.smk.yaml',
+                    'args' => '../tests/inputs/glob_patterns.smk',
                 },
                 {
                     'name' => 'Smarty',

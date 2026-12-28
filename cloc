@@ -8922,8 +8922,11 @@ sub add_newlines {                           # {{{1
     return @save_lines;
 } # 1}}}
 sub docstring_to_C {                         # {{{1
-    my ($ra_lines, ) = @_;
-    # Converts Python docstrings to C comments.
+    my ($ra_lines, $start_marker, $end_marker) = @_;
+    # Converts Python docstrings to C comments, or to text between the
+    # given markers.
+    $start_marker = '/*' unless defined $start_marker;
+    $end_marker   = '*/' unless defined $end_marker;
 
     if ($opt_docstring_as_code) {
         return @{$ra_lines};
@@ -8935,10 +8938,10 @@ sub docstring_to_C {                         # {{{1
     foreach (@{$ra_lines}) {
         while (/((""")|('''))/) {
             if (!$in_docstring) {
-                s{[uU]?((""")|('''))}{/*};
+                s{[uU]?((""")|('''))}{$start_marker};
                 $in_docstring = 1;
             } else {
-                s{((""")|('''))}{*/};
+                s{((""")|('''))}{$end_marker};
                 $in_docstring = 0;
             }
         }
@@ -8946,6 +8949,21 @@ sub docstring_to_C {                         # {{{1
 
     print "<- docstring_to_C\n" if $opt_v > 2;
     return @{$ra_lines};
+} # 1}}}
+sub remove_docstrings {                      # {{{1
+    my ($ra_lines, ) = @_;
+    # For languages with docstrings but without C comments.  Goes through
+    # markers other than /* and */ since these often appear in the code, for
+    # example in the glob pattern "src/*.py".
+
+    if ($opt_docstring_as_code) {
+        return @{$ra_lines};
+    }
+
+    my ($start, $end) = ('<<docstring', 'docstring>>');
+    my $all_lines = join("", docstring_to_C($ra_lines, $start, $end));
+    $all_lines =~ s/$start.*?$end//gs;
+    return split("\n", $all_lines);
 } # 1}}}
 sub docstring_rm_comments {                  # {{{1
     my ($ra_lines, ) = @_;
@@ -11601,10 +11619,7 @@ sub set_constants {                          # {{{1
                                 [ 'remove_inline'       , '--.*$'  ],
                             ],
     'Python'             => [
-                                [ 'remove_matches'      , '/\*'    ],
-                                [ 'remove_matches'      , '\*/'    ],
-                                [ 'docstring_to_C'                 ],
-                                [ 'call_regexp_common'  , 'C'      ],
+                                [ 'remove_docstrings'              ],
                                 [ 'remove_matches'      , '^\s*#'  ],
                                 [ 'remove_inline'       , '#.*$'   ],
                             ],
@@ -11828,8 +11843,7 @@ sub set_constants {                          # {{{1
                             ],
     'Snakemake'          => [
                                 [ 'remove_matches'      , '^\s*#'  ],
-                                [ 'docstring_to_C'                 ],
-                                [ 'call_regexp_common'  , 'C'      ],
+                                [ 'remove_docstrings'              ],
                                 [ 'remove_inline'       , '#.*$'   ],
                             ],
     'Solidity'           => [
@@ -11860,8 +11874,7 @@ sub set_constants {                          # {{{1
                             ],
     'Starlark'           => [
                                 [ 'remove_matches'      , '^\s*#'  ],
-                                [ 'docstring_to_C'                 ],
-                                [ 'call_regexp_common'  , 'C'      ],
+                                [ 'remove_docstrings'              ],
                                 [ 'remove_inline'       , '#.*$'   ],
                             ],
     'SQL'                => [

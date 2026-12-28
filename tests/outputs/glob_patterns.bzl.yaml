@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00644207000732422
+  n_files            : 1
+  n_lines            : 9
+  files_per_second   : 155.229607698001
+  lines_per_second   : 1397.06646928201
+  report_file        : glob_patterns.bzl.yaml
+'Starlark' :
+  nFiles: 1
+  blank: 1
+  comment: 2
+  code: 6
+SUM: 
+  blank: 1
+  comment: 2
+  code: 6
+  nFiles: 1
