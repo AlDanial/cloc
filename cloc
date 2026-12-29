@@ -3821,9 +3821,8 @@ sub xml_yaml_or_json_header {                # {{{1
     my $type        = "";
        $type        = "diff_" if $opt_diff;
     my $report_file = "";
-    if ($opt_report_file) {
-        my $Fname = $opt_report_file;
-        $Fname =~ s{\\}{\\\\}g if $ON_WINDOWS;
+    if ($opt_xml and $opt_report_file) {
+        my $Fname = xml_metachars($opt_report_file);
         if ($opt_sum_reports) {
             if ($by_file) {
                 $report_file = "  <report_file>$Fname.file</report_file>"
@@ -3836,7 +3835,8 @@ sub xml_yaml_or_json_header {                # {{{1
     }
     if ($opt_xml) {
         $header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
-        $header .= "\n<?xml-stylesheet type=\"text/xsl\" href=\"" . $opt_xsl . "\"?>" if $opt_xsl;
+        $header .= "\n<?xml-stylesheet type=\"text/xsl\" href=\"" .
+                   xml_metachars($opt_xsl) . "\"?>" if $opt_xsl;
         if ($opt_hide_rate) {
             $header .= "<${type}results>
 <header>
@@ -3861,10 +3861,10 @@ sub xml_yaml_or_json_header {                # {{{1
         if (%git_metadata) {
             foreach my $target (keys %git_metadata) {
                 $header .= "\n<source>";
-                $header .= "\n  <target>$target</target>";
-                $header .= "\n  <origin>$git_metadata{$target}{'origin'}</origin>";
-                $header .= "\n  <branch>$git_metadata{$target}{'branch'}</branch>";
-                $header .= "\n  <commit>$git_metadata{$target}{'commit'}</commit>";
+                $header .= "\n  <target>" . xml_metachars($target) . "</target>";
+                foreach my $key (qw(origin branch commit)) {
+                    $header .= "\n  <$key>" . xml_metachars($git_metadata{$target}{$key}) . "</$key>";
+                }
                 $header .= "\n</source>";
             }
         }
@@ -4627,7 +4627,7 @@ sub output_header   {                        # {{{1
         if (!$ALREADY_SHOWED_XML_SECTION) {
             push @R, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
             push @R, '<?xml-stylesheet type="text/xsl" href="' .
-                            $opt_xsl . '"?>' if $opt_xsl;
+                            xml_metachars($opt_xsl) . '"?>' if $opt_xsl;
             push @R, "<results>";
             push @R, "<header>$header_line</header>";
             $ALREADY_SHOWED_XML_SECTION = 1;
