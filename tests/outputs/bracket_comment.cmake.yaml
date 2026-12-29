@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.01
+  n_files            : 1
+  n_lines            : 33
+  files_per_second   : 100
+  lines_per_second   : 1900
+  report_file        : bracket_comment.cmake.yaml
+CMake :
+  nFiles: 1
+  blank: 4
+  comment: 16
+  code: 13
+SUM: 
+  blank: 4
+  comment: 16
+  code: 13
+  nFiles: 1

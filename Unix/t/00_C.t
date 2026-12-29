@@ -250,6 +250,11 @@ my @Tests = (
                     'args' => '../tests/inputs/CLIPS.clp',
                 },
                 {
+                    'name' => 'CMake bracket comment',
+                    'ref'  => '../tests/outputs/bracket_comment.cmake.yaml',
+                    'args' => '../tests/inputs/bracket_comment.cmake',
+                },
+                {
                     'name' => 'COBOL',
                     'ref'  => '../tests/outputs/conditions.CBL.yaml',
                     'args' => '../tests/inputs/conditions.CBL',
