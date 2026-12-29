@@ -1292,6 +1292,21 @@ SKIP: {
     }
 }
 
+# XML header values can contain metacharacters even when the input files don't.
+{
+    my $dir = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my $report = "$dir/R&D.xml";
+    cloc_output('--xml', '--xsl=code&stats.xsl', "--report-file=$report",
+                '../tests/inputs/temp.c');
+    open my $fh, '<', $report or die "Cannot read $report: $!";
+    my $xml = do { local $/; <$fh> };
+    close $fh;
+    like($xml, qr{<report_file>[^<]*R&amp;D\.xml</report_file>},
+         '--xml escapes the report file name');
+    like($xml, qr{href="code&amp;stats\.xsl"},
+         '--xml escapes the stylesheet reference');
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 
