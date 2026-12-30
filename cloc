@@ -8815,6 +8815,44 @@ sub remove_pug_block {                       # {{{1
     my ($ra_lines, ) = @_;
     return remove_indented_block($ra_lines, '^(\s*)(//)\s*$');
 } # 1}}}
+sub remove_cmake_comments {                  # {{{1
+    my ($ra_lines, ) = @_;
+    # Removes bracket comments, #[[ ]], #[=[ ]=] and so on, which open at
+    # the start of a line and close on a later one, at the closer of the
+    # same level.  Any other opener not closed on its line, one after code
+    # (in a string or trailing comment too) or after another comment, is
+    # left alone: lines pass unchanged up to its closer.  Strings are not
+    # recognized.
+
+    print "-> remove_cmake_comments\n" if $opt_v > 2;
+
+    my @save_lines = ();
+    my $in_comment = "";   # closer of a comment which started a line
+    my $after_code = "";   # closer of one which followed code
+    foreach my $line (@{$ra_lines}) {
+        my $text = $line;
+        my $left_alone = $after_code;
+        if ($in_comment or $after_code) {
+            my $closer = $in_comment || $after_code;
+            my $end    = index($text, $closer);
+            push @save_lines, $line if $left_alone;
+            next if $end < 0;
+            substr($text, 0, $end + length $closer) = "";
+            $in_comment = $after_code = "";
+        }
+        if (!$left_alone and $text =~ /^\s*#\[(=*)\[(?!.*\]\1\])/) {
+            $in_comment = "]$1]";
+            next;
+        }
+        if ($text !~ /^\s*#(?!\[=*\[)/ and $text =~ /#\[(=*)\[(?!.*\]\1\])/) {
+            $after_code = "]$1]";
+        }
+        push @save_lines, $text unless $left_alone;
+    }
+
+    print "<- remove_cmake_comments\n" if $opt_v > 2;
+    return @save_lines;
+} # 1}}}
 sub remove_OCaml_comments {                  # {{{1
     my ($ra_lines, ) = @_;
 
@@ -10589,6 +10627,7 @@ sub set_constants {                          # {{{1
                             ],
     'Clojure/Cangjie'    => [ [ 'die' ,  ], ], # never called
     'CMake'              => [
+                                [ 'remove_cmake_comments'          ],
                                 [ 'remove_matches'      , '^\s*#'  ],
                                 [ 'remove_inline'       , '#.*$'   ],
                             ],
