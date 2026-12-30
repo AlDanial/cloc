@@ -1292,6 +1292,38 @@ SKIP: {
     }
 }
 
+# A /* inside a string, with no */ after it, used to make the C++ comment
+# expression backtrack until the timeout; the file then had 0 lines of code.
+{
+    my $dir   = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my $lines = 3000;
+    my %start = (
+        'glob.go'  => 'var glob = "src/*"',
+        'ops.cpp'  => 'const char *ops = "-/*+^";',
+        'copy.qml' => 'property string from: "build/*.app"',
+    );
+    for my $file (sort keys %start) {
+        open my $fh, '>', "$dir/$file" or die "Cannot write $file: $!";
+        print {$fh} "/* a closed\n   comment */\n$start{$file}\n";
+        print {$fh} "a = b + c\n" x $lines;
+        print {$fh} "// a line comment\n";
+        close $fh;
+        my $yaml = cloc_output('--yaml', "$dir/$file");
+        my ($comment, $code) = $yaml =~ /^SUM:.*comment: (\d+)\s+code: (\d+)/ms;
+        is_deeply([$comment, $code], [3, $lines + 1],
+                  "$file: /* in a string without */ is counted as code (536)");
+    }
+
+    # many such strings, few lines
+    open my $fh, '>', "$dir/globs.js" or die "Cannot write globs.js: $!";
+    print {$fh} "// a line comment\n", (join(',', ('"a/*"') x 40) . ",\n") x 800;
+    close $fh;
+    my $yaml = cloc_output('--yaml', "$dir/globs.js");
+    my ($comment, $code) = $yaml =~ /^SUM:.*comment: (\d+)\s+code: (\d+)/ms;
+    is_deeply([$comment, $code], [1, 800],
+              "globs.js: many /* in strings are counted as code (536)");
+}
+
 done_testing();
 print "Finished testing $cloc\n";
 

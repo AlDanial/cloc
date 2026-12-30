@@ -13085,7 +13085,14 @@ sub call_regexp_common {                     # {{{1
     no strict 'vars';
     # otherwise get:
     #  Global symbol "%RE" requires explicit package name at cloc line xx.
-    if ($all_lines =~ $RE{comment}{$language}) {
+    my $comment_re = $RE{comment}{$language};
+    if ($language eq "C++") {
+        # The Regexp::Common expression with a possessive [^*]++.  With [^*]+
+        # it backtracks until the timeout if a /* has no closing */, for
+        # example in the string "src/*".
+        $comment_re = qr{//[^\n]*\n|/\*(?:[^*]++|\*(?!/))*\*/};
+    }
+    if ($all_lines =~ $comment_re) {
         # Suppress "Use of uninitialized value in regexp compilation" that
         # pops up when $1 is undefined--happens if there's a bug in the $RE
         # This Pascal comment will trigger it:
