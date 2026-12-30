@@ -3,6 +3,7 @@ use warnings;
 use strict;
 use Test::More;
 use File::Copy "cp";
+use File::Path qw(make_path);
 use File::Spec;
 use File::Temp qw(tempdir);
 use Cwd;
@@ -1024,6 +1025,43 @@ foreach my $t (@Tests) {
 #   print Dumper(\%this);
 
     is_deeply(\%ref, \%this, $t->{'name'} . " results match");
+}
+
+# Issue #784: a directory in the exclusion list is pruned before scanning.
+if (!defined $opt{u}) {
+    my $fixture = tempdir(TMPDIR => 1, CLEANUP => 1);
+    my $root = File::Spec->catdir($fixture, "project");
+    foreach my $dir ("vendor/nested", "vendor-other", "src/vendor") {
+        make_path(File::Spec->catdir($root, split("/", $dir)));
+    }
+    foreach my $file (["vendor/nested/skipped.py", "print(1)\n"],
+                      ["vendor-other/peer.py", "print(2)\n"],
+                      ["src/vendor/other.py", "print(3)\n"]) {
+        open my $fh, '>', File::Spec->catfile($root, split("/", $file->[0]))
+            or die "Cannot write $file->[0]: $!";
+        print $fh $file->[1];
+        close $fh;
+    }
+    my $list = File::Spec->catfile($fixture, "exclude.txt");
+    open my $out, '>', $list or die "Cannot write $list: $!";
+    print $out "./vendor/\n";
+    close $out;
+    chdir($root) or die "Cannot enter $root: $!";
+    my @options = ("--by-file", "--exclude-list-file=$list");
+    my $trace = cloc_output(@options, "--verbose=3", ".");
+    unlike($trace, qr{^-> find_preprocessor\(.*[\\/]vendor[\\/]nested\)}m,
+           "exclude-list-file skips traversal of an excluded subtree");
+    unlike($trace, qr{^classifying .*skipped\.py$}m,
+           "exclude-list-file skips classification of excluded files");
+    my $report = cloc_output(@options, "--json", ".");
+    unlike($report, qr{skipped\.py}, "the excluded file is absent from the report");
+    like($report, qr{peer\.py}, "a directory sharing the excluded prefix is counted");
+    like($report, qr{other\.py}, "a different directory with the same name is counted");
+    my $found = File::Spec->catfile($fixture, "found.txt");
+    cloc_output(@options, "--found=$found", ".");
+    my $files_found = do { local (@ARGV, $/) = $found; <> } // "";
+    like($files_found, qr{skipped\.py}, "--found still reports every discovered file");
+    chdir($work_dir) or die "Cannot enter $work_dir: $!";
 }
 
 # Issue #967: --fmt with --by-percent emitted "Use of uninitialized value"
