@@ -1624,27 +1624,29 @@ foreach my $out_style (sort keys %OUTFILE_EXT) {
 # 1}}}
 } else {
 # Step 4:  Separate code from non-code files.  {{{1
-my $fh = 0;
-if ($opt_list_file or $opt_diff_list_files or $opt_vcs) {
-    my @list;
-    if ($opt_vcs) {
-        @list = invoke_generator($opt_vcs, \@ARGV);
-    } elsif ($opt_list_file) {
-        @list = read_list_file($opt_list_file);
-    } else {
-        @list = read_list_file($ARGV[0]);
-    }
-    $fh = make_file_list(\@list, 0, \%Error_Codes, \@Errors, \%Ignored);
-} else {
-    $fh = make_file_list(\@ARGV, 0, \%Error_Codes, \@Errors, \%Ignored);
-    #     make_file_list populates global variable @file_list via call to
-    #     File::Find's find() which in turn calls files()
+my @list = @ARGV;
+if ($opt_vcs) {
+    @list = invoke_generator($opt_vcs, \@ARGV);
+} elsif ($opt_list_file) {
+    @list = read_list_file($opt_list_file);
+} elsif ($opt_diff_list_files) {
+    @list = read_list_file($ARGV[0]);
 }
-if ($opt_exclude_list_file) {
+my $rh_exclude_list = $opt_exclude_list_file
+                    ? read_exclude_list_entries($opt_exclude_list_file)
+                    : undef;
+# Prune during recursive scans. Diagnostic reports need individual files.
+my $rh_prune_dirs = $rh_exclude_list && !$opt_no_recurse &&
+                    !$opt_found && !$opt_categorized && !$opt_ignored
+                  ? { normalize_file_names(@{$rh_exclude_list->{dirs}}) }
+                  : undef;
+my $fh = make_file_list(\@list, 0, \%Error_Codes, \@Errors, \%Ignored, $rh_prune_dirs);
+if ($rh_exclude_list) {
     # note: process_exclude_list_file() references global @file_list
     process_exclude_list_file($opt_exclude_list_file,
                              \%Exclude_Dir,
-                             \%Ignored);
+                             \%Ignored,
+                             $rh_exclude_list);
 }
 if ($opt_skip_win_hidden and $ON_WINDOWS) {
     my @file_list_minus_hidden = ();
@@ -3405,28 +3407,35 @@ sub exclude_dir_validates {                  # {{{1
     # print "<- exclude_dir_validates\n" if $opt_v > 2;
     return $is_OK;
 } # 1}}}
+sub read_exclude_list_entries {              # {{{1
+    my ($list_file) = @_;
+    my (@dirs, @files);
+    # Include the list file itself among the exclusions.
+    foreach my $path ($list_file, read_list_file($list_file)) {
+        if (is_dir($path)) {
+            push @dirs, $path;
+        } elsif (is_file($path)) {
+            push @files, $path;
+        }
+    }
+    return { dirs => \@dirs, files => \@files };
+} # 1}}}
 sub process_exclude_list_file {              # {{{1
     my ($list_file      , # in
         $rh_exclude_dir , # out
         $rh_ignored     , # out
+        $rh_entries     , # in, optional preloaded exclusions
        ) = @_;
     # note: references global @file_list
     print "-> process_exclude_list_file($list_file)\n" if $opt_v > 2;
-    # reject a specific set of files and/or directories
-    my @reject_list   = ($list_file); # don't count the exclude list file itself
-    push @reject_list, read_list_file($list_file);
-    my @file_reject_list = ();
-    foreach my $F_or_D (@reject_list) {
-        if (is_dir($F_or_D)) {
-            $rh_exclude_dir->{$F_or_D} = 1;
-        } elsif (is_file($F_or_D)) {
-            push @file_reject_list, $F_or_D;
-        }
+    $rh_entries //= read_exclude_list_entries($list_file);
+    foreach my $dir (@{$rh_entries->{dirs}}) {
+        $rh_exclude_dir->{$dir} = 1;
     }
 
     # Normalize file names for better comparison.
     my %normalized_input   = normalize_file_names(@file_list);
-    my %normalized_reject  = normalize_file_names(@file_reject_list);
+    my %normalized_reject  = normalize_file_names(@{$rh_entries->{files}});
     my %normalized_exclude = normalize_file_names(keys %{$rh_exclude_dir});
     foreach my $F (keys %normalized_input) {
         if ($normalized_reject{$F} or is_excluded($F, \%normalized_exclude)) {
@@ -6139,8 +6148,26 @@ sub make_file_list {                         # {{{1
         $rh_Err     ,  # in   hash of error codes
         $raa_errors ,  # out  errors encountered
         $rh_ignored ,  # out  files not recognized as computer languages
+        $rh_prune_dirs, # in   normalized directories to skip, if specified
         ) = @_;
     print "-> make_file_list(@{$ra_arg_list})\n" if $opt_v > 2;
+
+    my $has_prune_dirs = $rh_prune_dirs && keys %{$rh_prune_dirs};
+    my $exclude_reason = $has_prune_dirs
+                       ? "listed in exclusion file $opt_exclude_list_file"
+                       : undef;
+    my $wanted = \&files;
+    if ($has_prune_dirs) {
+        $wanted = sub {
+            my $path = $File::Find::name;
+            if (exists $rh_prune_dirs->{normalize_file_name($path)}) {
+                $rh_ignored->{$path} = $exclude_reason;
+                $File::Find::prune = 1;
+                return;
+            }
+            files();
+        };
+    }
 
     my $separator = defined $opt_csv_delimiter ? $opt_csv_delimiter : ",";
     my ($fh, $filename);
@@ -6176,6 +6203,13 @@ sub make_file_list {                         # {{{1
         my $size_in_bytes = 0;
         my $F = lower_on_Windows($file_or_dir);
         my $ul_F = $ON_WINDOWS ? $upper_lower_map{$F} : $F;
+        if ($has_prune_dirs) {
+            my $path = normalize_file_name($file_or_dir);
+            if (exists $rh_prune_dirs->{$path} or is_excluded($path, $rh_prune_dirs)) {
+                $rh_ignored->{$F} = $exclude_reason;
+                next;
+            }
+        }
         if (!can_read($file_or_dir)) {
             push @{$raa_errors}, [$rh_Err->{'Unable to read'} , $F];
             next;
@@ -6266,7 +6300,7 @@ sub make_file_list {                         # {{{1
             # ... then prepend the directory name to each file
             @file_list = map { "$dir/$_" } @file_list;
         } else {
-            find({wanted     => \&files            ,
+            find({wanted     =>  $wanted           ,
                   preprocess => \&find_preprocessor,
                   follow     =>  $opt_follow_links }, $dir);
         }
@@ -15747,31 +15781,23 @@ sub normalize_file_names {                   # {{{1
     # Windows file names lowercased).  Hash values are the original
     # file name.
 
-    my %normalized = ();
-    foreach my $F (@files) {
-        my $F_norm = $F;
-        if ($ON_WINDOWS) {
-            $F_norm = lc $F_norm; # for case insensitive file name comparisons
-            $F_norm =~ s{\\}{/}g; # Windows directory separators to Unix
-            $F_norm =~ s{^\./}{}g;  # remove leading ./
-            if (($F_norm !~ m{^/}) and ($F_norm !~ m{^\w:/})) {
-                # looks like a relative path; prefix with cwd
-                $F_norm = lc "$cwd/$F_norm";
-            }
-        } else {
-            $F_norm =~ s{^\./}{}g;  # remove leading ./
-            if ($F_norm !~ m{^/}) {
-                # looks like a relative path; prefix with cwd
-                $F_norm = "$cwd/$F_norm";
-            }
-        }
-        # Remove trailing / so it does not interfere with further regex code
-        # that does not expect it
-        $F_norm =~ s{/+$}{};
-        $normalized{ $F_norm } = $F;
-    }
+    my %normalized = map { normalize_file_name($_) => $_ } @files;
     print "<- normalize_file_names\n" if $opt_v > 2;
     return %normalized;
+} # 1}}}
+sub normalize_file_name {                    # {{{1
+    my ($path) = @_;
+    if ($ON_WINDOWS) {
+        $path = lc $path;
+        $path =~ s{\\}{/}g;
+    }
+    $path =~ s{^\./}{};
+    if ($path !~ m{^/} && !($ON_WINDOWS && $path =~ m{^\w:/})) {
+        my $base = $ON_WINDOWS ? lc $cwd : $cwd;
+        $path = "$base/$path";
+    }
+    $path =~ s{/+$}{};
+    return $path;
 } # 1}}}
 sub combine_diffs {                          # {{{1
     # subroutine by Andy (awalshe@sf.net)
