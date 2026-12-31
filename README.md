@@ -121,6 +121,16 @@ SUM:                            41           1640            756           4975
 -------------------------------------------------------------------------------
 ```
 
+With the default options, `text files` counts the non-empty text files
+found during discovery. `unique files` counts the files selected for
+counting after duplicate detection and filtering. `files ignored` includes
+exclusions from every stage, including empty or binary files skipped
+during discovery.
+
+In this example, seven of the 48 text files were excluded before counting,
+leaving the 41 in the `SUM` row. The eighth ignored file was empty. Use
+`--ignored=<file>` to see the reason for each exclusion.
+
 **each subdirectory of a particular directory**
 
 Say you have a directory with three different git-managed projects,
