@@ -11674,6 +11674,7 @@ sub set_constants {                          # {{{1
                             ],
     'Racket'             => [
                                 [ 'remove_matches'      , '^\s*;'  ],
+                                [ 'remove_between_general', '#|', '|#' ],
                                 [ 'remove_inline'       , ';.*$'   ],
                             ],
     'Raku'               => [   [ 'remove_matches'      , '^\s*#'  ],
@@ -11783,6 +11784,7 @@ sub set_constants {                          # {{{1
     'Scheme/SaltStack' => [ [ 'die' ,          ], ], # never called
     'Scheme'             => [
                                 [ 'remove_matches'      , '^\s*;'  ],
+                                [ 'remove_between_general', '#|', '|#' ],
                                 [ 'remove_inline'       , ';.*$'   ],
                             ],
     'SCSS'               => [
