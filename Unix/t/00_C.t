@@ -1248,6 +1248,11 @@ my @Tests = (
                     'args' => '../tests/inputs/md5.rkt',
                 },
                 {
+                    'name' => 'Racket block comments',
+                    'ref'  => '../tests/outputs/block_comments.rkt.yaml',
+                    'args' => '../tests/inputs/block_comments.rkt',
+                },
+                {
                     'name' => 'Ring',
                     'ref'  => '../tests/outputs/tictactoe3d.ring.yaml',
                     'args' => '../tests/inputs/tictactoe3d.ring',
@@ -1331,6 +1336,11 @@ my @Tests = (
                     'name' => 'Scheme',
                     'ref'  => '../tests/outputs/scheme.sls.yaml',
                     'args' => '../tests/inputs/scheme.sls',
+                },
+                {
+                    'name' => 'Scheme block comments',
+                    'ref'  => '../tests/outputs/block_comments.scm.yaml',
+                    'args' => '../tests/inputs/block_comments.scm',
                 },
                 {
                     'name' => 'Sema',

@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.00897002220153809
+  n_files            : 1
+  n_lines            : 14
+  files_per_second   : 111.482444249528
+  lines_per_second   : 1560.75421949339
+  report_file        : ../tests/outputs/block_comments.rkt.yaml
+'Racket' :
+  nFiles: 1
+  blank: 2
+  comment: 7
+  code: 5
+SUM: 
+  blank: 2
+  comment: 7
+  code: 5
+  nFiles: 1

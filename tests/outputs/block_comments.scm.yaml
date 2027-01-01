@@ -1,0 +1,21 @@
+---
+# github.com/AlDanial/cloc
+header : 
+  cloc_url           : github.com/AlDanial/cloc
+  cloc_version       : 2.13
+  elapsed_seconds    : 0.0089569091796875
+  n_files            : 1
+  n_lines            : 13
+  files_per_second   : 111.645655877342
+  lines_per_second   : 1451.39352640545
+  report_file        : ../tests/outputs/block_comments.scm.yaml
+'Scheme' :
+  nFiles: 1
+  blank: 2
+  comment: 7
+  code: 4
+SUM: 
+  blank: 2
+  comment: 7
+  code: 4
+  nFiles: 1
